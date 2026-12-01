@@ -37,8 +37,11 @@ import { NairaSign } from '@/components/icons/naira-sign';
 import { dashboardApi, feesApi, feeStructureApi, classesApi, usersApi, fetchAcademicYears, handleApiError } from '@/lib/api';
 import { DashboardStats, FeeTransaction, FeeStructure, Student } from '@/types';
 import { toast } from 'sonner';
+import { useAuth } from '@/contexts/auth-context';
+import { isCashier } from '@/lib/cashier';
 import { ClassPaymentStatus } from './class-payment-status';
 import { ReportsTab } from './reports-tab';
+import { RecordPaymentDialog } from '@/components/finance/record-payment-dialog';
 
 
 const PAGE_SIZE = 15;
@@ -286,6 +289,9 @@ function PaymentsTab({ transactions }: { transactions: any[] }) {
 }
 
 export function FinanceManagementContent() {
+  const { user } = useAuth();
+  // A cashier can see the fee structures but not change them; management edits fees.
+  const canEditFees = !isCashier(user);
   const [stats, setStats] = useState<DashboardStats | null>(null);
   const [transactions, setTransactions] = useState<FeeTransaction[]>([]);
   const [loading, setLoading] = useState(true);
@@ -366,116 +372,6 @@ export function FinanceManagementContent() {
   }, [selectedYear]);
 
   const [isRecordPaymentOpen, setIsRecordPaymentOpen] = useState(false);
-  const [isRecordingPayment, setIsRecordingPayment] = useState(false);
-  const [paymentForm, setPaymentForm] = useState({
-    studentId: '',
-    academicYearId: '',
-    term: '',
-    amount: '',
-    paymentMethod: 'Cash',
-    reference: '',
-    remarks: '',
-  });
-
-  // Student picker for Record Payment — searches on the fly instead of
-  // loading the whole roster (some schools have 600+ students).
-  const [studentQuery, setStudentQuery] = useState('');
-  const [studentResults, setStudentResults] = useState<Student[]>([]);
-  const [isSearchingStudents, setIsSearchingStudents] = useState(false);
-  const [showStudentResults, setShowStudentResults] = useState(false);
-  const [selectedStudentLabel, setSelectedStudentLabel] = useState('');
-
-  useEffect(() => {
-    if (!studentQuery.trim() || selectedStudentLabel) {
-      setStudentResults([]);
-      return;
-    }
-    setIsSearchingStudents(true);
-    const timeout = setTimeout(() => {
-      usersApi.searchStudents(studentQuery)
-        .then(setStudentResults)
-        .catch(() => toast.error('Failed to search students'))
-        .finally(() => setIsSearchingStudents(false));
-    }, 300);
-    return () => clearTimeout(timeout);
-  }, [studentQuery, selectedStudentLabel]);
-
-  // Which terms the selected student has already paid, so we can warn
-  // before they try to record a payment for a term that's already settled.
-  const [studentTermStatus, setStudentTermStatus] = useState<Record<string, FeeTransaction>>({});
-  const [isLoadingTermStatus, setIsLoadingTermStatus] = useState(false);
-
-  const loadStudentTermStatus = (studentId: string, academicYearId: string) => {
-    setIsLoadingTermStatus(true);
-    feesApi.getStudentPayments(studentId)
-      .then((payments) => {
-        const byTerm: Record<string, FeeTransaction> = {};
-        payments
-          .filter((p) => p.studentId === studentId)
-          .filter((p) => !academicYearId || p.academicYearId === academicYearId)
-          .forEach((p) => { if (p.term) byTerm[p.term] = p; });
-        setStudentTermStatus(byTerm);
-      })
-      .catch(() => toast.error('Failed to load this student\'s payment status'))
-      .finally(() => setIsLoadingTermStatus(false));
-  };
-
-  const selectStudent = (s: Student) => {
-    setPaymentForm({ ...paymentForm, studentId: s.id, term: '' });
-    setSelectedStudentLabel(`${s.user.firstName} ${s.user.lastName} — ${s.studentId} (${s.class || 'No class'})`);
-    setStudentQuery('');
-    setShowStudentResults(false);
-    loadStudentTermStatus(s.id, paymentForm.academicYearId);
-  };
-
-  const openRecordPaymentDialog = () => {
-    const active = academicYears.find((y: any) => y.is_active);
-    setPaymentForm({
-      studentId: '',
-      academicYearId: active ? active.id.toString() : '',
-      term: '',
-      amount: '',
-      paymentMethod: 'Cash',
-      reference: '',
-      remarks: '',
-    });
-    setStudentQuery('');
-    setStudentResults([]);
-    setSelectedStudentLabel('');
-    setStudentTermStatus({});
-    setIsRecordPaymentOpen(true);
-  };
-
-  const handleRecordPayment = async () => {
-    if (!paymentForm.studentId || !paymentForm.amount) {
-      toast.error('Please select a student and enter an amount.');
-      return;
-    }
-
-    try {
-      setIsRecordingPayment(true);
-      await feesApi.recordManualPayment({
-        student_id: paymentForm.studentId,
-        academic_year: paymentForm.academicYearId || undefined,
-        term: paymentForm.term || undefined,
-        amount: parseFloat(paymentForm.amount),
-        payment_method: paymentForm.paymentMethod,
-        reference: paymentForm.reference || undefined,
-        remarks: paymentForm.remarks || undefined,
-      });
-
-      toast.success('Payment recorded — it now shows on the student and parent portals.');
-      setIsRecordPaymentOpen(false);
-
-      const feeTransactions = await feesApi.getPayments();
-      setTransactions(feeTransactions);
-    } catch (error: any) {
-      const message = handleApiError(error);
-      toast.error(message || 'Failed to record payment');
-    } finally {
-      setIsRecordingPayment(false);
-    }
-  };
 
   const handleExportReport = () => {
     const rows = selectedYear === 'all' || selectedYear === 'active'
@@ -849,7 +745,7 @@ export function FinanceManagementContent() {
         {/* Transactions Tab */}
         <TabsContent value="transactions" className="space-y-4">
           <div className="flex justify-end">
-            <Button onClick={openRecordPaymentDialog}>
+            <Button onClick={() => setIsRecordPaymentOpen(true)}>
               <Receipt className="mr-2 h-4 w-4" />
               Record Payment
             </Button>
@@ -865,10 +761,12 @@ export function FinanceManagementContent() {
                 <CardTitle>Fee Structures</CardTitle>
                 <CardDescription>Configure tuition and other fees by grade and academic year.</CardDescription>
               </div>
-              <Button onClick={openCreateStructureDialog}>
-                <NairaSign className="mr-2 h-4 w-4" />
-                Add Fee Structure
-              </Button>
+              {canEditFees && (
+                <Button onClick={openCreateStructureDialog}>
+                  <NairaSign className="mr-2 h-4 w-4" />
+                  Add Fee Structure
+                </Button>
+              )}
             </CardHeader>
             <CardContent>
               <div className="overflow-x-auto">
@@ -883,7 +781,7 @@ export function FinanceManagementContent() {
                       <TableHead>Fee Type</TableHead>
                       <TableHead>Amount</TableHead>
                       <TableHead>Description</TableHead>
-                      <TableHead className="text-right">Actions</TableHead>
+                      {canEditFees && <TableHead className="text-right">Actions</TableHead>}
                     </TableRow>
                   </TableHeader>
                   <TableBody>
@@ -906,27 +804,29 @@ export function FinanceManagementContent() {
                         </TableCell>
                         <TableCell>₦{fs.amount.toLocaleString()}</TableCell>
                         <TableCell>{fs.description || '-'}</TableCell>
-                        <TableCell className="text-right space-x-2">
-                          <Button
-                            size="sm"
-                            variant="outline"
-                            onClick={() => openEditStructureDialog(fs)}
-                          >
-                            Edit
-                          </Button>
-                          <Button
-                            size="sm"
-                            variant="destructive"
-                            onClick={() => handleDeleteStructure(fs)}
-                          >
-                            Delete
-                          </Button>
-                        </TableCell>
+                        {canEditFees && (
+                          <TableCell className="text-right space-x-2">
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              onClick={() => openEditStructureDialog(fs)}
+                            >
+                              Edit
+                            </Button>
+                            <Button
+                              size="sm"
+                              variant="destructive"
+                              onClick={() => handleDeleteStructure(fs)}
+                            >
+                              Delete
+                            </Button>
+                          </TableCell>
+                        )}
                       </TableRow>
                     ))}
                     {feeStructures.length === 0 && (
                       <TableRow>
-                        <TableCell colSpan={8} className="text-center text-sm text-muted-foreground">
+                        <TableCell colSpan={canEditFees ? 9 : 8} className="text-center text-sm text-muted-foreground">
                           No fee structures defined yet.
                         </TableCell>
                       </TableRow>
@@ -1173,175 +1073,12 @@ export function FinanceManagementContent() {
       </Tabs>
 
       {/* Record Manual (offline) Payment Dialog */}
-      <Dialog open={isRecordPaymentOpen} onOpenChange={setIsRecordPaymentOpen}>
-        <DialogContent className="sm:max-w-[480px]">
-          <DialogHeader>
-            <DialogTitle>Record Payment</DialogTitle>
-            <DialogDescription>
-              Record a fee payment made offline (cash, bank transfer, POS, etc.). It's saved the
-              same way as an online payment and will immediately show on the student's and
-              parent's fee history.
-            </DialogDescription>
-          </DialogHeader>
-          <div className="space-y-4 py-2">
-            <div className="space-y-2 relative">
-              <Label>Student *</Label>
-              <Input
-                value={selectedStudentLabel || studentQuery}
-                onChange={(e) => {
-                  setSelectedStudentLabel('');
-                  setPaymentForm({ ...paymentForm, studentId: '' });
-                  setStudentQuery(e.target.value);
-                  setShowStudentResults(true);
-                }}
-                onFocus={() => setShowStudentResults(true)}
-                onBlur={() => setShowStudentResults(false)}
-                placeholder="Type a student's name or ID to search..."
-                autoComplete="off"
-              />
-              {showStudentResults && studentQuery.trim() && !selectedStudentLabel && (
-                <div className="absolute z-10 mt-1 w-full max-h-60 overflow-auto rounded-md border bg-popover shadow-md">
-                  {isSearchingStudents ? (
-                    <div className="px-3 py-2 text-sm text-muted-foreground">Searching...</div>
-                  ) : studentResults.length > 0 ? (
-                    studentResults.map((s) => (
-                      <button
-                        key={s.id}
-                        type="button"
-                        className="w-full text-left px-3 py-2 text-sm hover:bg-accent"
-                        onMouseDown={(e) => {
-                          e.preventDefault();
-                          selectStudent(s);
-                        }}
-                      >
-                        {s.user.firstName} {s.user.lastName} — {s.studentId} ({s.class || 'No class'})
-                      </button>
-                    ))
-                  ) : (
-                    <div className="px-3 py-2 text-sm text-muted-foreground">No students found</div>
-                  )}
-                </div>
-              )}
-              {paymentForm.studentId && (
-                <p className="text-xs text-muted-foreground">
-                  {isLoadingTermStatus ? 'Checking payment status...' : (
-                    ['first', 'second', 'third'].map((t) => {
-                      const p = studentTermStatus[t];
-                      const label = t.charAt(0).toUpperCase() + t.slice(1);
-                      return p?.status === 'paid'
-                        ? `${label}: Paid`
-                        : p?.status === 'partial'
-                        ? `${label}: Partial (₦${p.amount.toLocaleString()} of ₦${(p.totalAmount ?? p.amount).toLocaleString()})`
-                        : `${label}: Unpaid`;
-                    }).join(' · ')
-                  )}
-                </p>
-              )}
-            </div>
-
-            <div className="grid grid-cols-2 gap-3">
-              <div className="space-y-2">
-                <Label>Academic Year</Label>
-                <Select
-                  value={paymentForm.academicYearId}
-                  onValueChange={(v) => {
-                    setPaymentForm({ ...paymentForm, academicYearId: v, term: '' });
-                    if (paymentForm.studentId) loadStudentTermStatus(paymentForm.studentId, v);
-                  }}
-                >
-                  <SelectTrigger>
-                    <SelectValue placeholder="Active year" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {academicYears.map((y: any) => (
-                      <SelectItem key={y.id} value={y.id.toString()}>{y.name}</SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-              <div className="space-y-2">
-                <Label>Term</Label>
-                <Select
-                  value={paymentForm.term}
-                  onValueChange={(v) => setPaymentForm({ ...paymentForm, term: v })}
-                >
-                  <SelectTrigger>
-                    <SelectValue placeholder="Next unpaid term" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {(['first', 'second', 'third'] as const).map((t) => {
-                      const isPaid = studentTermStatus[t]?.status === 'paid';
-                      return (
-                        <SelectItem key={t} value={t} disabled={isPaid}>
-                          {t.charAt(0).toUpperCase() + t.slice(1)} Term{isPaid ? ' — already paid' : ''}
-                        </SelectItem>
-                      );
-                    })}
-                  </SelectContent>
-                </Select>
-              </div>
-            </div>
-
-            <div className="grid grid-cols-2 gap-3">
-              <div className="space-y-2">
-                <Label>Amount (₦) *</Label>
-                <Input
-                  type="number"
-                  min="0"
-                  step="0.01"
-                  value={paymentForm.amount}
-                  onChange={(e) => setPaymentForm({ ...paymentForm, amount: e.target.value })}
-                  placeholder="e.g. 50000"
-                />
-              </div>
-              <div className="space-y-2">
-                <Label>Payment Method *</Label>
-                <Select
-                  value={paymentForm.paymentMethod}
-                  onValueChange={(v) => setPaymentForm({ ...paymentForm, paymentMethod: v })}
-                >
-                  <SelectTrigger>
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="Cash">Cash</SelectItem>
-                    <SelectItem value="Bank Transfer">Bank Transfer</SelectItem>
-                    <SelectItem value="POS">POS</SelectItem>
-                    <SelectItem value="Cheque">Cheque</SelectItem>
-                    <SelectItem value="Other">Other</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-            </div>
-
-            <div className="space-y-2">
-              <Label>Reference / Receipt No. (optional)</Label>
-              <Input
-                value={paymentForm.reference}
-                onChange={(e) => setPaymentForm({ ...paymentForm, reference: e.target.value })}
-                placeholder="Leave blank to auto-generate one"
-              />
-            </div>
-
-            <div className="space-y-2">
-              <Label>Remarks (optional)</Label>
-              <Input
-                value={paymentForm.remarks}
-                onChange={(e) => setPaymentForm({ ...paymentForm, remarks: e.target.value })}
-                placeholder="e.g. Paid at the bursary office"
-              />
-            </div>
-          </div>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setIsRecordPaymentOpen(false)}>
-              Cancel
-            </Button>
-            <Button onClick={handleRecordPayment} disabled={isRecordingPayment}>
-              {isRecordingPayment ? 'Recording...' : 'Record Payment'}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      <RecordPaymentDialog
+        open={isRecordPaymentOpen}
+        onOpenChange={setIsRecordPaymentOpen}
+        academicYears={academicYears}
+        onRecorded={async () => setTransactions(await feesApi.getPayments())}
+      />
     </div>
   );
 }

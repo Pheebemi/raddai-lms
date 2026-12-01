@@ -343,3 +343,33 @@ export interface BreadcrumbItem {
   title: string;
   href?: string;
 }
+
+// Cashier desk
+export interface PaymentEntry {
+  id: number;
+  receiptNumber: string;
+  amount: number;
+  method: string;
+  reference: string;
+  createdAt: string;
+  studentPk: string;
+  studentId: string;
+  studentName: string;
+  className: string;
+  term: 'first' | 'second' | 'third' | null;
+  academicYearName: string;
+  totalFee: number;
+  status: 'paid' | 'pending' | 'overdue' | 'partial';
+  recordedByName: string;
+  paidToDate: number;
+  balance: number;
+}
+
+export interface CashierSummary {
+  date: string;
+  day: { total: number; count: number; byMethod: { method: string; total: number; count: number }[] };
+  weekTotal: number;
+  monthTotal: number;
+  session: { name: string; total: number; byTerm: { first: number; second: number; third: number } } | null;
+  entries: PaymentEntry[];
+}

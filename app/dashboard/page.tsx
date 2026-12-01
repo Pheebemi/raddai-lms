@@ -4,6 +4,7 @@ import { useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/contexts/auth-context';
 import { Loader2 } from 'lucide-react';
+import { isCashier } from '@/lib/cashier';
 
 export default function DashboardPage() {
   const { user, isLoading } = useAuth();
@@ -12,7 +13,7 @@ export default function DashboardPage() {
   useEffect(() => {
     if (!isLoading && user) {
       // Redirect to role-specific dashboard
-      router.push(`/dashboard/${user.role}`);
+      router.push(isCashier(user) ? '/management/finance' : `/dashboard/${user.role}`);
     }
   }, [user, isLoading, router]);
 

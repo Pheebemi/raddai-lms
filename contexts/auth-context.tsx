@@ -133,6 +133,7 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
         phone: response.user.phone_number,
         address: response.user.address,
         dateOfBirth: response.user.date_of_birth,
+        profile: response.user.profile,
         createdAt: new Date().toISOString(),
         updatedAt: new Date().toISOString(),
       };

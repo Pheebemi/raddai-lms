@@ -1,4 +1,4 @@
-import { User, UserRole, DashboardStats, Announcement, Result, FeeTransaction, Student, Staff, Parent, Class, StaffSalary } from '@/types';
+import { User, UserRole, DashboardStats, Announcement, Result, FeeTransaction, Student, Staff, Parent, Class, StaffSalary, PaymentEntry, CashierSummary } from '@/types';
 
 // API Base URL
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000/api';
@@ -178,6 +178,55 @@ export const authApi = {
     });
     const djangoUser = await handleApiResponse<DjangoUser>(response);
     return convertDjangoUser(djangoUser);
+  },
+};
+
+const mapPaymentEntry = (e: any): PaymentEntry => ({
+  id: e.id,
+  receiptNumber: e.receipt_number,
+  amount: parseFloat(e.amount),
+  method: e.method || 'Other',
+  reference: e.reference || '',
+  createdAt: e.created_at,
+  studentPk: String(e.student_pk),
+  studentId: e.student_id,
+  studentName: e.student_name,
+  className: e.class_name || '',
+  term: e.term || null,
+  academicYearName: e.academic_year_name || '',
+  totalFee: parseFloat(e.total_fee),
+  status: e.status,
+  recordedByName: e.recorded_by_name,
+  paidToDate: Number(e.paid_to_date),
+  balance: Number(e.balance),
+});
+
+// Cashier desk: takings for a day and single receipts (cashier, management, admin)
+export const cashierApi = {
+  getSummary: async (date?: string): Promise<CashierSummary> => {
+    const response = await fetch(`${API_BASE_URL}/fees/cashier-summary/${date ? `?date=${date}` : ''}`, {
+      headers: getAuthHeaders(),
+    });
+    const d = await handleApiResponse<any>(response);
+    return {
+      date: d.date,
+      day: {
+        total: d.day.total,
+        count: d.day.count,
+        byMethod: d.day.by_method,
+      },
+      weekTotal: d.week_total,
+      monthTotal: d.month_total,
+      session: d.session
+        ? { name: d.session.name, total: d.session.total, byTerm: d.session.by_term }
+        : null,
+      entries: d.entries.map(mapPaymentEntry),
+    };
+  },
+
+  getReceipt: async (id: string): Promise<PaymentEntry> => {
+    const response = await fetch(`${API_BASE_URL}/fees/receipts/${id}/`, { headers: getAuthHeaders() });
+    return mapPaymentEntry(await handleApiResponse<any>(response));
   },
 };
 
