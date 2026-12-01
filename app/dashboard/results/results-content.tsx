@@ -317,23 +317,18 @@ export function ResultsContent() {
         }
       }
 
-      // Fetch attendance for this student and term
+      // Attendance for this student over the report's academic year (the server counts it)
       let attendanceSummary;
       try {
-        const allAtt = await attendanceApi.getAll();
-        const studentId = user?.role === 'parent' && selectedChildId
-          ? selectedChildId
-          : user?.profile?.id?.toString();
-        const termAtt = allAtt.filter((a: any) =>
-          String(a.studentId) === String(studentId)
+        const studentId = String(
+          user?.role === 'parent' && selectedChildId ? selectedChildId : user?.profile?.id
         );
-        const uniqueDates = new Set(termAtt.map((a: any) => a.date));
-        const totalDays = uniqueDates.size;
-        const present = termAtt.filter((a: any) => a.status === 'present' || a.status === 'late').length;
-        const absent = termAtt.filter((a: any) => a.status === 'absent').length;
-        const percentage = totalDays > 0 ? Math.round((present / totalDays) * 100) : 0;
-        if (totalDays > 0) attendanceSummary = { totalDays, present, absent, percentage };
-      } catch { /* attendance optional */ }
+        const summary = await attendanceApi.getSummary({
+          academicYearId: termResults[0]?.academicYearId?.toString(),
+          studentId,
+        });
+        attendanceSummary = summary[studentId];
+      } catch { /* attendance optional: the report card leaves the boxes blank */ }
 
       // Generate auto comment
       const currentAvg = termResults.length > 0

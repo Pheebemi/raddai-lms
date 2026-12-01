@@ -1702,6 +1702,25 @@ export const attendanceApi = {
     return handleApiResponse<any>(response);
   },
 
+  // Days present/absent per student for one academic year (report cards), counted by the server.
+  // Present includes late, absent includes excused, so present + absent = totalDays.
+  getSummary: async (params: { academicYearId?: string; classId?: string; studentId?: string }): Promise<
+    Record<string, { totalDays: number; present: number; absent: number; percentage: number }>
+  > => {
+    const query = new URLSearchParams();
+    if (params.academicYearId) query.set('academic_year', params.academicYearId);
+    if (params.classId) query.set('class_id', params.classId);
+    if (params.studentId) query.set('student', params.studentId);
+    const response = await fetch(`${API_BASE_URL}/attendance/summary/?${query}`, { headers: getAuthHeaders() });
+    const data = await handleApiResponse<any>(response);
+    return Object.fromEntries(
+      (data.students || []).map((s: any) => [
+        String(s.student),
+        { totalDays: s.total_days, present: s.present, absent: s.absent, percentage: s.percentage },
+      ])
+    );
+  },
+
   // Remove a whole day's attendance for one class (e.g. a weekend marked by mistake).
   deleteDay: async (date: string, classId: string): Promise<{ deleted: number }> => {
     const response = await fetch(`${API_BASE_URL}/attendance/delete-day/`, {

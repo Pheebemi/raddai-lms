@@ -11,7 +11,7 @@ import { Badge } from '@/components/ui/badge';
 import { Separator } from '@/components/ui/separator';
 import { Download, FileText, Filter, Search } from 'lucide-react';
 import { toast } from 'sonner';
-import { fetchClasses, fetchSubjects, fetchAcademicYears, resultsApi, rankingsApi } from '@/lib/api';
+import { fetchClasses, fetchSubjects, fetchAcademicYears, resultsApi, rankingsApi, attendanceApi } from '@/lib/api';
 import { drawResultCanvas } from '@/lib/result-canvas';
 import { generateResultComment } from '@/lib/result-comment';
 
@@ -288,6 +288,15 @@ export function ResultsExportContent() {
       toast.error('Could not fetch rankings — positions will show N/A');
     }
 
+    // Attendance for the whole class in one request, so each report card shows its days present
+    let attendanceByStudent: Awaited<ReturnType<typeof attendanceApi.getSummary>> = {};
+    try {
+      attendanceByStudent = await attendanceApi.getSummary({ academicYearId: selectedAcademicYear, classId: selectedClass });
+    } catch (e) {
+      console.error('Attendance fetch failed:', e);
+      toast.error('Could not fetch attendance — the attendance boxes will be blank');
+    }
+
     // Use class name from results data (already resolved) or fallback to classes list
     const className = results[0]?.className ||
       classes.find(c => String(c.id) === String(selectedClass))?.name || 'Class';
@@ -346,6 +355,7 @@ export function ResultsExportContent() {
           academicYear: yearLabel,
           position: positionLabel,
           autoComment,
+          attendance: attendanceByStudent[String(studentId)],
           rows: studentResults.map((r, idx) => ({
             sn: idx + 1,
             subjectName: r.subjectName,
