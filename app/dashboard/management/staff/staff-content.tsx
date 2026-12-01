@@ -39,7 +39,7 @@ import {
 } from 'lucide-react';
 import { usersApi, classesApi } from '@/lib/api';
 import { Staff, Class } from '@/types';
-import { STAFF_DESIGNATIONS, designationLabel } from '@/lib/staff-designations';
+import { assignableDesignations, designationLabel } from '@/lib/staff-designations';
 import { toast } from 'sonner';
 
 export function StaffManagementContent() {
@@ -431,7 +431,7 @@ export function StaffManagementContent() {
                         <SelectValue placeholder="Select designation" />
                       </SelectTrigger>
                       <SelectContent>
-                        {STAFF_DESIGNATIONS.map(({ value, label }) => (
+                        {assignableDesignations(newStaff.designation).map(({ value, label }) => (
                           <SelectItem key={value} value={value}>{label}</SelectItem>
                         ))}
                       </SelectContent>
@@ -701,7 +701,7 @@ export function StaffManagementContent() {
                     <SelectValue placeholder="Select designation" />
                   </SelectTrigger>
                   <SelectContent>
-                    {STAFF_DESIGNATIONS.map(({ value, label }) => (
+                    {assignableDesignations(editStaffForm.designation).map(({ value, label }) => (
                       <SelectItem key={value} value={value}>{label}</SelectItem>
                     ))}
                   </SelectContent>
