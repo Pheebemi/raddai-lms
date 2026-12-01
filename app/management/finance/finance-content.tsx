@@ -37,6 +37,8 @@ import { NairaSign } from '@/components/icons/naira-sign';
 import { dashboardApi, feesApi, feeStructureApi, classesApi, usersApi, fetchAcademicYears, handleApiError } from '@/lib/api';
 import { DashboardStats, FeeTransaction, FeeStructure, Student } from '@/types';
 import { toast } from 'sonner';
+import { useAuth } from '@/contexts/auth-context';
+import { isCashier } from '@/lib/cashier';
 import { ClassPaymentStatus } from './class-payment-status';
 import { ReportsTab } from './reports-tab';
 import { RecordPaymentDialog } from '@/components/finance/record-payment-dialog';
@@ -287,6 +289,9 @@ function PaymentsTab({ transactions }: { transactions: any[] }) {
 }
 
 export function FinanceManagementContent() {
+  const { user } = useAuth();
+  // A cashier can see the fee structures but not change them; management edits fees.
+  const canEditFees = !isCashier(user);
   const [stats, setStats] = useState<DashboardStats | null>(null);
   const [transactions, setTransactions] = useState<FeeTransaction[]>([]);
   const [loading, setLoading] = useState(true);
@@ -756,10 +761,12 @@ export function FinanceManagementContent() {
                 <CardTitle>Fee Structures</CardTitle>
                 <CardDescription>Configure tuition and other fees by grade and academic year.</CardDescription>
               </div>
-              <Button onClick={openCreateStructureDialog}>
-                <NairaSign className="mr-2 h-4 w-4" />
-                Add Fee Structure
-              </Button>
+              {canEditFees && (
+                <Button onClick={openCreateStructureDialog}>
+                  <NairaSign className="mr-2 h-4 w-4" />
+                  Add Fee Structure
+                </Button>
+              )}
             </CardHeader>
             <CardContent>
               <div className="overflow-x-auto">
@@ -774,7 +781,7 @@ export function FinanceManagementContent() {
                       <TableHead>Fee Type</TableHead>
                       <TableHead>Amount</TableHead>
                       <TableHead>Description</TableHead>
-                      <TableHead className="text-right">Actions</TableHead>
+                      {canEditFees && <TableHead className="text-right">Actions</TableHead>}
                     </TableRow>
                   </TableHeader>
                   <TableBody>
@@ -797,27 +804,29 @@ export function FinanceManagementContent() {
                         </TableCell>
                         <TableCell>₦{fs.amount.toLocaleString()}</TableCell>
                         <TableCell>{fs.description || '-'}</TableCell>
-                        <TableCell className="text-right space-x-2">
-                          <Button
-                            size="sm"
-                            variant="outline"
-                            onClick={() => openEditStructureDialog(fs)}
-                          >
-                            Edit
-                          </Button>
-                          <Button
-                            size="sm"
-                            variant="destructive"
-                            onClick={() => handleDeleteStructure(fs)}
-                          >
-                            Delete
-                          </Button>
-                        </TableCell>
+                        {canEditFees && (
+                          <TableCell className="text-right space-x-2">
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              onClick={() => openEditStructureDialog(fs)}
+                            >
+                              Edit
+                            </Button>
+                            <Button
+                              size="sm"
+                              variant="destructive"
+                              onClick={() => handleDeleteStructure(fs)}
+                            >
+                              Delete
+                            </Button>
+                          </TableCell>
+                        )}
                       </TableRow>
                     ))}
                     {feeStructures.length === 0 && (
                       <TableRow>
-                        <TableCell colSpan={8} className="text-center text-sm text-muted-foreground">
+                        <TableCell colSpan={canEditFees ? 9 : 8} className="text-center text-sm text-muted-foreground">
                           No fee structures defined yet.
                         </TableCell>
                       </TableRow>
