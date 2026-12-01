@@ -29,6 +29,7 @@ export function ClassPaymentStatus({
   feeStructures,
   yearId,
   onRecalculated,
+  canRecalculate = true,
 }: {
   classes: Class[];
   academicYears: any[];
@@ -36,6 +37,8 @@ export function ClassPaymentStatus({
   feeStructures: FeeStructure[];
   yearId: string;
   onRecalculated?: () => Promise<void> | void;
+  /** The Recalculate balances button changes stored records, so it stays with management. */
+  canRecalculate?: boolean;
 }) {
   // The page's year picker can be "All Time"; a per-class view needs one real year.
   const activeYear = academicYears.find(y => y.is_active) || academicYears[0];
@@ -182,10 +185,12 @@ export function ClassPaymentStatus({
             <Download className="mr-2 h-4 w-4" />
             Download List
           </Button>
-          <Button variant="outline" onClick={recalculate} disabled={recalculating} title="Update paid/part-paid status after a fee change">
-            <RefreshCw className={`mr-2 h-4 w-4 ${recalculating ? 'animate-spin' : ''}`} />
-            Recalculate balances
-          </Button>
+          {canRecalculate && (
+            <Button variant="outline" onClick={recalculate} disabled={recalculating} title="Update paid/part-paid status after a fee change">
+              <RefreshCw className={`mr-2 h-4 w-4 ${recalculating ? 'animate-spin' : ''}`} />
+              Recalculate balances
+            </Button>
+          )}
         </div>
 
         <div className="grid gap-3 sm:grid-cols-4">

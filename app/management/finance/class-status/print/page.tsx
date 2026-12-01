@@ -203,7 +203,7 @@ function ClassStatusPrint() {
 
 export default function ClassStatusPrintPage() {
   return (
-    <ProtectedRoute allowedRoles={['management', 'admin']}>
+    <ProtectedRoute allowedRoles={['management', 'admin']} allowCashier>
       <ClassStatusPrint />
     </ProtectedRoute>
   );

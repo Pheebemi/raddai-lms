@@ -328,7 +328,7 @@ function FinanceReportPrint() {
 
 export default function FinanceReportPrintPage() {
   return (
-    <ProtectedRoute allowedRoles={['management', 'admin']}>
+    <ProtectedRoute allowedRoles={['management', 'admin']} allowCashier>
       <FinanceReportPrint />
     </ProtectedRoute>
   );

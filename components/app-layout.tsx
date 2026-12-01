@@ -40,6 +40,7 @@ import Image from 'next/image';
 import { useTheme } from 'next-themes';
 import { UserRole, NavItem } from '@/types';
 import { cn } from '@/lib/utils';
+import { isCashier } from '@/lib/cashier';
 
 interface SidebarContentProps {
   navigationItems: NavItem[];
@@ -157,7 +158,7 @@ const SidebarContent: React.FC<SidebarContentProps> = ({ navigationItems, user, 
 };
 
 // Navigation items for each role
-const getNavigationItems = (role: UserRole): NavItem[] => {
+const getNavigationItems = (role: UserRole, cashier = false): NavItem[] => {
   const baseItems: NavItem[] = [
     {
       title: 'Dashboard',
@@ -165,6 +166,14 @@ const getNavigationItems = (role: UserRole): NavItem[] => {
       icon: 'Home',
     },
   ];
+
+  if (cashier) {
+    return [
+      { title: 'Fee Desk', href: '/dashboard/cashier', icon: 'NairaSign' },
+      { title: 'Announcements', href: '/announcements', icon: 'MessageSquare' },
+      { title: 'Settings', href: '/settings', icon: 'Settings' },
+    ];
+  }
 
   const roleSpecificItems: Record<UserRole, NavItem[]> = {
     admin: [
@@ -306,7 +315,7 @@ export default function AppLayout({ children }: AppLayoutProps) {
 
   if (!user) return null;
 
-  const navigationItems = getNavigationItems(user.role);
+  const navigationItems = getNavigationItems(user.role, isCashier(user));
 
   const handleLogout = () => {
     logout();

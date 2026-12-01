@@ -4,21 +4,26 @@ import { useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/contexts/auth-context';
 import { UserRole } from '@/types';
+import { isCashier } from '@/lib/cashier';
 import { Loader2 } from 'lucide-react';
 
 interface ProtectedRouteProps {
   children: React.ReactNode;
   allowedRoles?: UserRole[];
   requireAuth?: boolean;
+  /** Also let a staff member with the Cashier designation in. */
+  allowCashier?: boolean;
 }
 
 export default function ProtectedRoute({
   children,
   allowedRoles,
-  requireAuth = true
+  requireAuth = true,
+  allowCashier = false,
 }: ProtectedRouteProps) {
   const { isAuthenticated, isLoading, user } = useAuth();
   const router = useRouter();
+  const permitted = !allowedRoles || (!!user && (allowedRoles.includes(user.role) || (allowCashier && isCashier(user))));
 
   useEffect(() => {
     if (!isLoading) {
@@ -28,7 +33,7 @@ export default function ProtectedRoute({
         return;
       }
 
-      if (isAuthenticated && allowedRoles && user && !allowedRoles.includes(user.role)) {
+      if (isAuthenticated && user && !permitted) {
         // Authenticated but doesn't have required role, redirect to dashboard
         router.push('/dashboard');
         return;
@@ -40,7 +45,7 @@ export default function ProtectedRoute({
         return;
       }
     }
-  }, [isAuthenticated, isLoading, user, allowedRoles, requireAuth, router]);
+  }, [isAuthenticated, isLoading, user, permitted, requireAuth, router]);
 
   // Show loading spinner while checking authentication
   if (isLoading) {
@@ -60,7 +65,7 @@ export default function ProtectedRoute({
   }
 
   // If authenticated and has required role (or no role restriction), show children
-  if (isAuthenticated && (!allowedRoles || (user && allowedRoles.includes(user.role)))) {
+  if (isAuthenticated && permitted) {
     return <>{children}</>;
   }
 
