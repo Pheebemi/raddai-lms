@@ -16,7 +16,6 @@ import { ClassPaymentStatus } from '@/app/management/finance/class-payment-statu
 import { ReportsTab } from '@/app/management/finance/reports-tab';
 
 const naira = (value: number) => `₦${value.toLocaleString()}`;
-const todayISO = () => new Date().toLocaleDateString('en-CA'); // YYYY-MM-DD in the local timezone
 
 /**
  * The cashier's fee desk: record offline payments, see what came in today
@@ -25,7 +24,8 @@ const todayISO = () => new Date().toLocaleDateString('en-CA'); // YYYY-MM-DD in 
  */
 export function CashierDashboard() {
   const { user } = useAuth();
-  const [date, setDate] = useState(todayISO());
+  // Blank means "today": the server works out today in Nigerian time, so a PC with the wrong clock or timezone still shows the right day.
+  const [pickedDate, setPickedDate] = useState('');
   const [summary, setSummary] = useState<CashierSummary | null>(null);
   const [loading, setLoading] = useState(true);
   const [recordOpen, setRecordOpen] = useState(false);
@@ -39,13 +39,13 @@ export function CashierDashboard() {
 
   const loadSummary = useCallback(async () => {
     try {
-      setSummary(await cashierApi.getSummary(date));
+      setSummary(await cashierApi.getSummary(pickedDate || undefined));
     } catch (error) {
       toast.error(handleApiError(error) || 'Could not load today\'s payments');
     } finally {
       setLoading(false);
     }
-  }, [date]);
+  }, [pickedDate]);
 
   useEffect(() => {
     setLoading(true);
@@ -72,8 +72,9 @@ export function CashierDashboard() {
   const openPrint = (params: Record<string, string>) =>
     window.open(`/cashier/print?${new URLSearchParams(params)}`, '_blank', 'noopener');
 
-  const isToday = date === todayISO();
-  const prettyDate = new Date(`${date}T00:00:00`).toLocaleDateString('en-GB', {
+  const date = summary?.date ?? '';
+  const isToday = !pickedDate;
+  const prettyDate = (date ? new Date(`${date}T00:00:00`) : new Date()).toLocaleDateString('en-GB', {
     weekday: 'long', day: 'numeric', month: 'long', year: 'numeric',
   });
 
@@ -91,8 +92,7 @@ export function CashierDashboard() {
             type="date"
             aria-label="Date"
             value={date}
-            max={todayISO()}
-            onChange={e => e.target.value && setDate(e.target.value)}
+            onChange={e => setPickedDate(e.target.value)}
             className="w-44"
           />
           <Button onClick={() => setRecordOpen(true)}>
@@ -160,7 +160,7 @@ export function CashierDashboard() {
               <Button
                 variant="outline"
                 disabled={!summary || summary.entries.length === 0}
-                onClick={() => openPrint({ type: 'day', date })}
+                onClick={() => openPrint({ type: 'day', ...(pickedDate ? { date: pickedDate } : {}) })}
               >
                 <Printer className="mr-2 h-4 w-4" />
                 Print day sheet
@@ -229,7 +229,6 @@ export function CashierDashboard() {
             feeStructures={feeStructures}
             yearId={activeYearId}
             onRecalculated={async () => setTransactions(await feesApi.getPayments())}
-            canRecalculate={false}
           />
         </TabsContent>
 

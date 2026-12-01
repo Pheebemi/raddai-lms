@@ -169,7 +169,8 @@ const getNavigationItems = (role: UserRole, cashier = false): NavItem[] => {
 
   if (cashier) {
     return [
-      { title: 'Fee Desk', href: '/dashboard/cashier', icon: 'NairaSign' },
+      { title: 'Finance', href: '/management/finance', icon: 'NairaSign' },
+      { title: 'Fee Desk', href: '/dashboard/cashier', icon: 'Receipt' },
       { title: 'Announcements', href: '/announcements', icon: 'MessageSquare' },
       { title: 'Settings', href: '/settings', icon: 'Settings' },
     ];

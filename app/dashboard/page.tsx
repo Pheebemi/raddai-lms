@@ -13,7 +13,7 @@ export default function DashboardPage() {
   useEffect(() => {
     if (!isLoading && user) {
       // Redirect to role-specific dashboard
-      router.push(isCashier(user) ? '/dashboard/cashier' : `/dashboard/${user.role}`);
+      router.push(isCashier(user) ? '/management/finance' : `/dashboard/${user.role}`);
     }
   }, [user, isLoading, router]);
 

@@ -6,7 +6,7 @@ import { FinanceManagementContent } from './finance-content';
 
 export default function FinanceManagementPage() {
   return (
-    <ProtectedRoute allowedRoles={['management', 'admin']}>
+    <ProtectedRoute allowedRoles={['management', 'admin']} allowCashier>
       <AppLayout>
         <FinanceManagementContent />
       </AppLayout>
