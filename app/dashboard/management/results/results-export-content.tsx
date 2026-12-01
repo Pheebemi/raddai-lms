@@ -11,7 +11,7 @@ import { Badge } from '@/components/ui/badge';
 import { Separator } from '@/components/ui/separator';
 import { Download, FileText, Filter, Search } from 'lucide-react';
 import { toast } from 'sonner';
-import { fetchClasses, fetchSubjects, fetchAcademicYears, resultsApi, rankingsApi } from '@/lib/api';
+import { fetchClasses, fetchSubjects, fetchAcademicYears, resultsApi, rankingsApi, attendanceApi, feesApi } from '@/lib/api';
 import { drawResultCanvas } from '@/lib/result-canvas';
 import { generateResultComment } from '@/lib/result-comment';
 
@@ -288,6 +288,28 @@ export function ResultsExportContent() {
       toast.error('Could not fetch rankings — positions will show N/A');
     }
 
+    // Attendance for the whole class in one request, so each report card shows its days present
+    let attendanceByStudent: Awaited<ReturnType<typeof attendanceApi.getSummary>> = {};
+    try {
+      attendanceByStudent = await attendanceApi.getSummary({ academicYearId: selectedAcademicYear, classId: selectedClass });
+    } catch (e) {
+      console.error('Attendance fetch failed:', e);
+      toast.error('Could not fetch attendance — the attendance boxes will be blank');
+    }
+
+    // Next term's fee for each student, plus resumption date and payment note (one request for the class)
+    let nextTermData: Awaited<ReturnType<typeof feesApi.getNextTerm>> | null = null;
+    try {
+      nextTermData = await feesApi.getNextTerm({
+        term: selectedTerm,
+        academicYearId: selectedAcademicYear,
+        classId: selectedClass,
+      });
+    } catch (e) {
+      console.error('Next term fetch failed:', e);
+      toast.error('Could not fetch next term fees — that box will be left off the report cards');
+    }
+
     // Use class name from results data (already resolved) or fallback to classes list
     const className = results[0]?.className ||
       classes.find(c => String(c.id) === String(selectedClass))?.name || 'Class';
@@ -346,6 +368,17 @@ export function ResultsExportContent() {
           academicYear: yearLabel,
           position: positionLabel,
           autoComment,
+          attendance: attendanceByStudent[String(studentId)],
+          nextTerm: nextTermData && nextTermData.students[String(studentId)]
+            ? {
+                label: nextTermData.nextTermLabel,
+                session: nextTermData.nextSession,
+                resumption: nextTermData.resumptionDate,
+                fee: nextTermData.students[String(studentId)].fee,
+                className: nextTermData.students[String(studentId)].className,
+                graduating: nextTermData.students[String(studentId)].graduating,
+              }
+            : undefined,
           rows: studentResults.map((r, idx) => ({
             sn: idx + 1,
             subjectName: r.subjectName,

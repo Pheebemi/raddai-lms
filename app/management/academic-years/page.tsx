@@ -18,14 +18,26 @@ interface AcademicYear {
   start_date: string;
   end_date: string;
   is_active: boolean;
+  first_term_resumes?: string | null;
+  second_term_resumes?: string | null;
+  third_term_resumes?: string | null;
 }
+
+const EMPTY_FORM = {
+  name: '',
+  start_date: '',
+  end_date: '',
+  first_term_resumes: '',
+  second_term_resumes: '',
+  third_term_resumes: '',
+};
 
 export default function AcademicYearsPage() {
   const [years, setYears] = useState<AcademicYear[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editTarget, setEditTarget] = useState<AcademicYear | null>(null);
-  const [form, setForm] = useState({ name: '', start_date: '', end_date: '' });
+  const [form, setForm] = useState(EMPTY_FORM);
   const [saving, setSaving] = useState(false);
   const [deleting, setDeleting] = useState<string | null>(null);
   const [activating, setActivating] = useState<string | null>(null);
@@ -46,13 +58,20 @@ export default function AcademicYearsPage() {
 
   const openCreate = () => {
     setEditTarget(null);
-    setForm({ name: '', start_date: '', end_date: '' });
+    setForm(EMPTY_FORM);
     setDialogOpen(true);
   };
 
   const openEdit = (year: AcademicYear) => {
     setEditTarget(year);
-    setForm({ name: year.name, start_date: year.start_date, end_date: year.end_date });
+    setForm({
+      name: year.name,
+      start_date: year.start_date,
+      end_date: year.end_date,
+      first_term_resumes: year.first_term_resumes || '',
+      second_term_resumes: year.second_term_resumes || '',
+      third_term_resumes: year.third_term_resumes || '',
+    });
     setDialogOpen(true);
   };
 
@@ -62,12 +81,19 @@ export default function AcademicYearsPage() {
       return;
     }
     setSaving(true);
+    // A blank date is sent as null so it can be cleared.
+    const payload = {
+      ...form,
+      first_term_resumes: form.first_term_resumes || null,
+      second_term_resumes: form.second_term_resumes || null,
+      third_term_resumes: form.third_term_resumes || null,
+    };
     try {
       if (editTarget) {
-        await academicYearsApi.update(editTarget.id, form);
+        await academicYearsApi.update(editTarget.id, payload);
         toast.success('Academic year updated');
       } else {
-        await academicYearsApi.create(form);
+        await academicYearsApi.create(payload);
         toast.success('Academic year created');
       }
       setDialogOpen(false);
@@ -192,7 +218,7 @@ export default function AcademicYearsPage() {
 
         {/* Create / Edit dialog */}
         <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
-          <DialogContent className="max-w-sm">
+          <DialogContent className="max-w-md max-h-[90vh] overflow-y-auto">
             <DialogHeader>
               <DialogTitle>{editTarget ? 'Edit Academic Year' : 'New Academic Year'}</DialogTitle>
             </DialogHeader>
@@ -221,6 +247,28 @@ export default function AcademicYearsPage() {
                   onChange={e => setForm(f => ({ ...f, end_date: e.target.value }))}
                 />
               </div>
+
+              <div className="border-t pt-4 space-y-1">
+                <p className="text-sm font-semibold">Report card: next term</p>
+                <p className="text-xs text-muted-foreground">
+                  The day each term begins. A report card prints the following term&apos;s date. After Third Term it prints
+                  the next session&apos;s First Term date.
+                </p>
+              </div>
+              {([
+                ['first_term_resumes', 'First term begins'],
+                ['second_term_resumes', 'Second term begins'],
+                ['third_term_resumes', 'Third term begins'],
+              ] as const).map(([key, label]) => (
+                <div key={key} className="space-y-2">
+                  <Label>{label}</Label>
+                  <Input
+                    type="date"
+                    value={form[key]}
+                    onChange={e => setForm(f => ({ ...f, [key]: e.target.value }))}
+                  />
+                </div>
+              ))}
             </div>
             <DialogFooter>
               <Button variant="outline" onClick={() => setDialogOpen(false)}>Cancel</Button>

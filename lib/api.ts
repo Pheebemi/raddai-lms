@@ -800,6 +800,37 @@ export const feesApi = {
     }));
   },
 
+  // The report card's "Next term" box: fee, resumption date and payment note (one student or a whole class).
+  getNextTerm: async (params: {
+    term: string;
+    academicYearId?: string;
+    studentId?: string;
+    classId?: string;
+  }): Promise<{
+    nextTermLabel: string;
+    nextSession: string | null;
+    resumptionDate: string | null;
+    students: Record<string, { fee: number | null; className: string; graduating: boolean }>;
+  }> => {
+    const query = new URLSearchParams({ term: params.term });
+    if (params.academicYearId) query.set('academic_year', params.academicYearId);
+    if (params.studentId) query.set('student', params.studentId);
+    if (params.classId) query.set('class_id', params.classId);
+    const response = await fetch(`${API_BASE_URL}/fees/next-term/?${query}`, { headers: getAuthHeaders() });
+    const d = await handleApiResponse<any>(response);
+    return {
+      nextTermLabel: d.next_term_label,
+      nextSession: d.next_session,
+      resumptionDate: d.resumption_date,
+      students: Object.fromEntries(
+        Object.entries(d.students || {}).map(([id, v]: [string, any]) => [
+          id,
+          { fee: v.fee, className: v.class_name, graduating: v.graduating },
+        ])
+      ),
+    };
+  },
+
   // Re-measure every recorded payment against today's fees (management only).
   recalculateBalances: async (academicYearId?: string): Promise<{ checked: number; updated: number }> => {
     const response = await fetch(`${API_BASE_URL}/fee-payments/recalculate/`, {
@@ -1074,12 +1105,19 @@ export const subjectsApi = {
   },
 };
 
+/** The dates the report card prints under "Next term"; blank dates are sent as null. */
+export interface AcademicYearNextTermFields {
+  first_term_resumes?: string | null;
+  second_term_resumes?: string | null;
+  third_term_resumes?: string | null;
+}
+
 export const academicYearsApi = {
   getAll: async () => {
     return fetchAllResults(`${API_BASE_URL}/academic-years/`);
   },
 
-  create: async (payload: { name: string; start_date: string; end_date: string; is_active?: boolean }) => {
+  create: async (payload: { name: string; start_date: string; end_date: string; is_active?: boolean } & AcademicYearNextTermFields) => {
     const response = await fetch(`${API_BASE_URL}/academic-years/`, {
       method: 'POST',
       headers: getAuthHeaders(),
@@ -1088,7 +1126,7 @@ export const academicYearsApi = {
     return handleApiResponse<any>(response);
   },
 
-  update: async (id: string, payload: { name?: string; start_date?: string; end_date?: string; is_active?: boolean }) => {
+  update: async (id: string, payload: { name?: string; start_date?: string; end_date?: string; is_active?: boolean } & AcademicYearNextTermFields) => {
     const response = await fetch(`${API_BASE_URL}/academic-years/${id}/`, {
       method: 'PATCH',
       headers: getAuthHeaders(),
@@ -1700,6 +1738,25 @@ export const attendanceApi = {
       body: JSON.stringify(payload),
     });
     return handleApiResponse<any>(response);
+  },
+
+  // Days present/absent per student for one academic year (report cards), counted by the server.
+  // Present includes late, absent includes excused, so present + absent = totalDays.
+  getSummary: async (params: { academicYearId?: string; classId?: string; studentId?: string }): Promise<
+    Record<string, { totalDays: number; present: number; absent: number; percentage: number }>
+  > => {
+    const query = new URLSearchParams();
+    if (params.academicYearId) query.set('academic_year', params.academicYearId);
+    if (params.classId) query.set('class_id', params.classId);
+    if (params.studentId) query.set('student', params.studentId);
+    const response = await fetch(`${API_BASE_URL}/attendance/summary/?${query}`, { headers: getAuthHeaders() });
+    const data = await handleApiResponse<any>(response);
+    return Object.fromEntries(
+      (data.students || []).map((s: any) => [
+        String(s.student),
+        { totalDays: s.total_days, present: s.present, absent: s.absent, percentage: s.percentage },
+      ])
+    );
   },
 
   // Remove a whole day's attendance for one class (e.g. a weekend marked by mistake).

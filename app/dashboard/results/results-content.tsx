@@ -17,9 +17,9 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import { FileText, TrendingUp, Calendar, Download, Filter, Trophy, Lock, Users } from 'lucide-react';
-import { resultsApi, announcementsApi, usersApi, rankingsApi, classesApi, fetchAcademicYears, attendanceApi, handleApiError } from '@/lib/api';
+import { resultsApi, announcementsApi, usersApi, rankingsApi, classesApi, fetchAcademicYears, attendanceApi, feesApi, handleApiError } from '@/lib/api';
 import { isEarlyYearsGrade } from '@/lib/score-scheme';
-import { drawResultCanvas } from '@/lib/result-canvas';
+import { drawNextTermSection, NextTermInfo } from '@/lib/result-canvas';
 import { generateResultComment } from '@/lib/result-comment';
 import { Result, Student, ClassRanking, StudentRanking } from '@/types';
 import { toast } from 'sonner';
@@ -317,23 +317,42 @@ export function ResultsContent() {
         }
       }
 
-      // Fetch attendance for this student and term
+      // Attendance for this student over the report's academic year (the server counts it)
       let attendanceSummary;
       try {
-        const allAtt = await attendanceApi.getAll();
-        const studentId = user?.role === 'parent' && selectedChildId
-          ? selectedChildId
-          : user?.profile?.id?.toString();
-        const termAtt = allAtt.filter((a: any) =>
-          String(a.studentId) === String(studentId)
+        const studentId = String(
+          user?.role === 'parent' && selectedChildId ? selectedChildId : user?.profile?.id
         );
-        const uniqueDates = new Set(termAtt.map((a: any) => a.date));
-        const totalDays = uniqueDates.size;
-        const present = termAtt.filter((a: any) => a.status === 'present' || a.status === 'late').length;
-        const absent = termAtt.filter((a: any) => a.status === 'absent').length;
-        const percentage = totalDays > 0 ? Math.round((present / totalDays) * 100) : 0;
-        if (totalDays > 0) attendanceSummary = { totalDays, present, absent, percentage };
-      } catch { /* attendance optional */ }
+        const summary = await attendanceApi.getSummary({
+          academicYearId: termResults[0]?.academicYearId?.toString(),
+          studentId,
+        });
+        attendanceSummary = summary[studentId];
+      } catch { /* attendance optional: the report card leaves the boxes blank */ }
+
+      // Next term's fee, resumption date and where to pay (optional: the box is left off if it can't be loaded)
+      let nextTerm: NextTermInfo | undefined;
+      try {
+        const studentId = String(
+          user?.role === 'parent' && selectedChildId ? selectedChildId : user?.profile?.id
+        );
+        const info = await feesApi.getNextTerm({
+          term,
+          academicYearId: termResults[0]?.academicYearId?.toString(),
+          studentId,
+        });
+        const mine = info.students[studentId];
+        if (mine) {
+          nextTerm = {
+            label: info.nextTermLabel,
+            session: info.nextSession,
+            resumption: info.resumptionDate,
+            fee: mine.fee,
+            className: mine.className,
+            graduating: mine.graduating,
+          };
+        }
+      } catch { /* optional */ }
 
       // Generate auto comment
       const currentAvg = termResults.length > 0
@@ -596,6 +615,9 @@ export function ResultsContent() {
       ctx.strokeStyle = '#000'; ctx.lineWidth = 1;
       ctx.beginPath(); ctx.moveTo(marginLeft, y); ctx.lineTo(width - marginRight, y); ctx.stroke();
       y += 50;
+
+      // --- Next term fees ---
+      if (nextTerm) y = drawNextTermSection(ctx, y, marginLeft, contentWidth, nextTerm);
 
       // --- Signature & Comment Boxes ---
       const boxW = (contentWidth - 60) / 2;
