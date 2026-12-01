@@ -23,6 +23,20 @@ export interface AttendanceSummary {
   percentage: number;
 }
 
+export interface NextTermInfo {
+  /** "Second Term" */
+  label: string;
+  /** Set after the third term: the session the next term belongs to. */
+  session?: string | null;
+  /** ISO date the next term begins; blank prints "To be announced". */
+  resumption?: string | null;
+  /** Next term's fee for this student; null prints "To be announced". */
+  fee: number | null;
+  className?: string;
+  /** The final class has no next term. */
+  graduating?: boolean;
+}
+
 export interface ResultCanvasOptions {
   studentName: string;
   studentId: string;
@@ -32,7 +46,67 @@ export interface ResultCanvasOptions {
   position: string;
   rows: ResultRow[];
   attendance?: AttendanceSummary;
+  nextTerm?: NextTermInfo;
   autoComment?: string;
+}
+
+/**
+ * Draws the "Next term school fees" box under the attendance record and
+ * returns the y to carry on from. Shared by every report-card renderer.
+ */
+export function drawNextTermSection(
+  ctx: CanvasRenderingContext2D,
+  startY: number,
+  marginLeft: number,
+  contentWidth: number,
+  info: NextTermInfo
+): number {
+  let y = startY;
+  ctx.fillStyle = '#000';
+  ctx.textAlign = 'left';
+  ctx.font = 'bold 34px serif';
+  ctx.fillText('NEXT TERM SCHOOL FEES', marginLeft, y);
+  y += 40;
+
+  const boxH = 140;
+  ctx.strokeStyle = '#000';
+  ctx.lineWidth = 1;
+  ctx.strokeRect(marginLeft, y, contentWidth, boxH);
+
+  if (info.graduating) {
+    ctx.font = 'bold 28px serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('Final class: there are no school fees for next term.', marginLeft + contentWidth / 2, y + boxH / 2 + 10);
+    return y + boxH + 50;
+  }
+
+  const date = info.resumption
+    ? new Date(`${info.resumption}T00:00:00`).toLocaleDateString('en-GB', {
+        weekday: 'long', day: 'numeric', month: 'long', year: 'numeric',
+      })
+    : 'To be announced';
+  const fee = info.fee != null ? `₦${info.fee.toLocaleString()}` : 'To be announced';
+  const half = contentWidth / 2;
+  const cells = [
+    { label: info.session ? `Next term (${info.session})` : 'Next term', value: info.label, sub: `Resumes: ${date}` },
+    { label: info.className ? `School fees (${info.className})` : 'School fees', value: fee, sub: '' },
+  ];
+  cells.forEach(({ label, value, sub }, i) => {
+    const cx = marginLeft + i * half + 30;
+    ctx.textAlign = 'left';
+    ctx.font = 'bold 24px serif';
+    ctx.fillText(label, cx, y + 36);
+    ctx.font = 'bold 36px serif';
+    ctx.fillText(value, cx, y + 80);
+    if (sub) {
+      ctx.font = '24px serif';
+      ctx.fillText(sub, cx, y + 118);
+    }
+  });
+  ctx.beginPath(); ctx.moveTo(marginLeft + half, y); ctx.lineTo(marginLeft + half, y + boxH); ctx.stroke();
+  y += boxH;
+
+  return y + 40;
 }
 
 export async function drawResultCanvas(opts: ResultCanvasOptions): Promise<Blob> {
@@ -234,6 +308,8 @@ export async function drawResultCanvas(opts: ResultCanvasOptions): Promise<Blob>
   ctx.lineWidth = 1;
   ctx.beginPath(); ctx.moveTo(marginLeft, y); ctx.lineTo(width - marginRight, y); ctx.stroke();
   y += 50;
+
+  if (opts.nextTerm) y = drawNextTermSection(ctx, y, marginLeft, contentWidth, opts.nextTerm);
 
   // Signature & Comment boxes
   const boxW = (contentWidth - 60) / 2;
