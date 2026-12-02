@@ -108,10 +108,15 @@ export function ResultsExportContent() {
 
       setIsLoading(true);
       try {
-        // Get all results since this is management
-        const allResults = await resultsApi.getList();
+        // The server sends only the class / subject / year / term picked, not every result in the school
+        const allResults = await resultsApi.getList({
+          classId: selectedClass || undefined,
+          subjectId: selectedSubject || undefined,
+          academicYearId: selectedAcademicYear || undefined,
+          term: selectedTerm || undefined,
+        });
 
-        // Apply filters client-side for flexibility
+        // The server already filtered; this keeps the page correct if it ever sends extra rows
         let filteredResults = allResults;
 
         if (selectedClass) {
