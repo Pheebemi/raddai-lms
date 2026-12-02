@@ -325,11 +325,21 @@ export const announcementsApi = {
 
 // Results API
 export const resultsApi = {
-  getList: async (): Promise<Result[]> => {
+  /**
+   * All results the user may see. Pass filters to have the server send only
+   * that class / subject / year / term instead of every result in the school.
+   */
+  getList: async (filters: { classId?: string; subjectId?: string; academicYearId?: string; term?: string } = {}): Promise<Result[]> => {
     try {
-      // DRF typically paginates /results/. We want ALL results,
+      // DRF paginates /results/. We want every matching result,
       // so we follow `next` links until there are no more pages.
-      let url: string | null = `${API_BASE_URL}/results/`;
+      const query = new URLSearchParams();
+      if (filters.classId) query.set('class_id', filters.classId);
+      if (filters.subjectId) query.set('subject', filters.subjectId);
+      if (filters.academicYearId) query.set('academic_year', filters.academicYearId);
+      if (filters.term) query.set('term', filters.term);
+      const queryString = query.toString();
+      let url: string | null = `${API_BASE_URL}/results/${queryString ? `?${queryString}` : ''}`;
       const allItems: any[] = [];
 
       while (url) {
