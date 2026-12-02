@@ -33,12 +33,12 @@ export const designationLabel = (value: string): string =>
   STAFF_DESIGNATIONS.find(d => d.value === value)?.label ?? value;
 
 /**
- * TEMPORARY: the cashier desk is not open to management yet, so "Cashier" is
- * hidden from the add/edit staff dialogs. Flip this to true to show it again.
- * Staff already set to Cashier keep it (see assignableDesignations), and the
- * backend is unchanged.
+ * Whether management can pick "Cashier" when adding or editing staff. It was
+ * hidden while the cashier desk was being finished; the desk is live, so it is
+ * on. Set to false to hide it again (staff already set to Cashier keep it, see
+ * assignableDesignations).
  */
-export const CASHIER_ASSIGNABLE = false;
+export const CASHIER_ASSIGNABLE = true;
 
 /** The designations offered in a dropdown; `current` stays listed so an existing value is not shown blank. */
 export const assignableDesignations = (current?: string): StaffDesignation[] =>
