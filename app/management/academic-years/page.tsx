@@ -21,6 +21,9 @@ interface AcademicYear {
   first_term_resumes?: string | null;
   second_term_resumes?: string | null;
   third_term_resumes?: string | null;
+  first_term_report_date?: string | null;
+  second_term_report_date?: string | null;
+  third_term_report_date?: string | null;
 }
 
 const EMPTY_FORM = {
@@ -30,6 +33,9 @@ const EMPTY_FORM = {
   first_term_resumes: '',
   second_term_resumes: '',
   third_term_resumes: '',
+  first_term_report_date: '',
+  second_term_report_date: '',
+  third_term_report_date: '',
 };
 
 export default function AcademicYearsPage() {
@@ -71,6 +77,9 @@ export default function AcademicYearsPage() {
       first_term_resumes: year.first_term_resumes || '',
       second_term_resumes: year.second_term_resumes || '',
       third_term_resumes: year.third_term_resumes || '',
+      first_term_report_date: year.first_term_report_date || '',
+      second_term_report_date: year.second_term_report_date || '',
+      third_term_report_date: year.third_term_report_date || '',
     });
     setDialogOpen(true);
   };
@@ -87,6 +96,9 @@ export default function AcademicYearsPage() {
       first_term_resumes: form.first_term_resumes || null,
       second_term_resumes: form.second_term_resumes || null,
       third_term_resumes: form.third_term_resumes || null,
+      first_term_report_date: form.first_term_report_date || null,
+      second_term_report_date: form.second_term_report_date || null,
+      third_term_report_date: form.third_term_report_date || null,
     };
     try {
       if (editTarget) {
@@ -259,6 +271,27 @@ export default function AcademicYearsPage() {
                 ['first_term_resumes', 'First term begins'],
                 ['second_term_resumes', 'Second term begins'],
                 ['third_term_resumes', 'Third term begins'],
+              ] as const).map(([key, label]) => (
+                <div key={key} className="space-y-2">
+                  <Label>{label}</Label>
+                  <Input
+                    type="date"
+                    value={form[key]}
+                    onChange={e => setForm(f => ({ ...f, [key]: e.target.value }))}
+                  />
+                </div>
+              ))}
+
+              <div className="border-t pt-4 space-y-1">
+                <p className="text-sm font-semibold">Report card: date beside the signatures</p>
+                <p className="text-xs text-muted-foreground">
+                  One date for every report card of that term. Left blank, a card shows the day it is printed.
+                </p>
+              </div>
+              {([
+                ['first_term_report_date', 'First term report date'],
+                ['second_term_report_date', 'Second term report date'],
+                ['third_term_report_date', 'Third term report date'],
               ] as const).map(([key, label]) => (
                 <div key={key} className="space-y-2">
                   <Label>{label}</Label>

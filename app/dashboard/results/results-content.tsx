@@ -17,10 +17,10 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import { FileText, TrendingUp, Calendar, Download, Filter, Trophy, Lock, Users } from 'lucide-react';
-import { resultsApi, announcementsApi, usersApi, rankingsApi, classesApi, fetchAcademicYears, attendanceApi, feesApi, handleApiError } from '@/lib/api';
+import { resultsApi, announcementsApi, usersApi, rankingsApi, classesApi, fetchAcademicYears, attendanceApi, feesApi, reportApi, handleApiError } from '@/lib/api';
 import { isEarlyYearsGrade } from '@/lib/score-scheme';
-import { drawNextTermSection, NextTermInfo } from '@/lib/result-canvas';
-import { generateResultComment } from '@/lib/result-comment';
+import { drawNextTermSection, drawSignatureSection, loadSignatureImages, NextTermInfo, Signatories, SignatureImages } from '@/lib/result-canvas';
+import { generateResultComment, generateHeadComment } from '@/lib/result-comment';
 import { Result, Student, ClassRanking, StudentRanking } from '@/types';
 import { toast } from 'sonner';
 
@@ -228,6 +228,7 @@ export function ResultsContent() {
       // Fetch student's class information and position
       let studentClass = 'Not Available';
       let studentPosition = 'N/A';
+      let reportClassId: string | null = null;
 
       try {
         // Get student class from the result data (historical class, not current class)
@@ -271,6 +272,7 @@ export function ResultsContent() {
           }
         }
 
+        reportClassId = classId;
         if (academicYearId && classId) {
           try {
             const termRankings = await rankingsApi.getClassRankings(
@@ -353,6 +355,25 @@ export function ResultsContent() {
           };
         }
       } catch { /* optional */ }
+
+      // Who signs this class's card, with their signatures and the term's report date (optional)
+      let signatories: Signatories | undefined;
+      let signatureImages: SignatureImages | undefined;
+      if (reportClassId) {
+        try {
+          const info = await reportApi.getSignatories({
+            classId: reportClassId,
+            academicYearId: termResults[0]?.academicYearId?.toString(),
+            term,
+          });
+          signatories = {
+            reportDate: info.reportDate,
+            classTeachers: info.classTeachers,
+            head: info.head,
+          };
+          signatureImages = await loadSignatureImages(signatories);
+        } catch { /* optional: the boxes print without signatures */ }
+      }
 
       // Generate auto comment
       const currentAvg = termResults.length > 0
@@ -619,37 +640,13 @@ export function ResultsContent() {
       // --- Next term fees ---
       if (nextTerm) y = drawNextTermSection(ctx, y, marginLeft, contentWidth, nextTerm);
 
-      // --- Signature & Comment Boxes ---
-      const boxW = (contentWidth - 60) / 2;
-      const boxH = 220;
-      ["CLASS TEACHER'S SIGNATURE & COMMENT", "HEAD TEACHER'S SIGNATURE & COMMENT"].forEach((title, i) => {
-        const bx = marginLeft + i * (boxW + 60);
-        ctx.strokeStyle = '#000'; ctx.lineWidth = 1;
-        ctx.strokeRect(bx, y, boxW, boxH);
-        ctx.font = 'bold 24px serif'; ctx.textAlign = 'center'; ctx.fillStyle = '#000';
-        ctx.fillText(title, bx + boxW / 2, y + 30);
-        // Auto comment in class teacher box
-        if (i === 0 && autoComment) {
-          ctx.font = '22px serif'; ctx.fillStyle = '#222'; ctx.textAlign = 'left';
-          const words = autoComment.split(' ');
-          let line = ''; let lineY = y + 85;
-          const maxW = boxW - 40;
-          for (const word of words) {
-            const test = line + (line ? ' ' : '') + word;
-            if (ctx.measureText(test).width > maxW && line) {
-              ctx.fillText(line, bx + 20, lineY); lineY += 28; line = word;
-              if (lineY > y + boxH - 70) break;
-            } else { line = test; }
-          }
-          if (line) ctx.fillText(line, bx + 20, lineY);
-        }
-        ctx.setLineDash([6, 6]);
-        ctx.beginPath(); ctx.moveTo(bx + 30, y + boxH - 50); ctx.lineTo(bx + boxW - 30, y + boxH - 50); ctx.stroke();
-        ctx.setLineDash([]);
-        ctx.font = '22px serif'; ctx.fillStyle = '#555'; ctx.textAlign = 'center';
-        ctx.fillText('Signature', bx + boxW / 2, y + boxH - 20);
+      // --- Comment & signature boxes ---
+      y = drawSignatureSection(ctx, y, marginLeft, contentWidth, {
+        signatories,
+        images: signatureImages,
+        classComment: autoComment,
+        headComment: generateHeadComment(currentAvg),
       });
-      y += boxH + 40;
 
       // --- Footer ---
       y += 30;

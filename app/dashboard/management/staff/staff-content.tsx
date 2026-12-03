@@ -247,6 +247,44 @@ export function StaffManagementContent() {
     }
   };
 
+  const [isSigning, setIsSigning] = useState(false);
+
+  const applySignature = (signatureUrl: string | undefined) => {
+    if (!editingStaff) return;
+    const next = { ...editingStaff, signatureUrl };
+    setEditingStaff(next);
+    setStaff((prev) => prev.map((s) => (s.id === next.id ? next : s)));
+  };
+
+  const handleSignatureUpload = async (file: File) => {
+    if (!editingStaff) return;
+    try {
+      setIsSigning(true);
+      // Cache-bust so a replaced signature shows straight away.
+      const url = await usersApi.uploadSignature(editingStaff.id, file);
+      applySignature(url ? `${url}?v=${Date.now()}` : undefined);
+      toast.success('Signature saved.');
+    } catch (error: any) {
+      toast.error(error?.message || 'Could not upload the signature.');
+    } finally {
+      setIsSigning(false);
+    }
+  };
+
+  const handleSignatureRemove = async () => {
+    if (!editingStaff) return;
+    try {
+      setIsSigning(true);
+      await usersApi.removeSignature(editingStaff.id);
+      applySignature(undefined);
+      toast.success('Signature removed.');
+    } catch (error: any) {
+      toast.error(error?.message || 'Could not remove the signature.');
+    } finally {
+      setIsSigning(false);
+    }
+  };
+
   const openDeleteDialog = (staffMember: Staff) => {
     setStaffToDelete(staffMember);
     setIsDeleteOpen(true);
@@ -739,6 +777,41 @@ export function StaffManagementContent() {
                   Update which class this staff member is set as class teacher for.
                 </p>
               </div>
+              {editingStaff && (
+                <div className="space-y-2 sm:col-span-2">
+                  <label className="text-sm font-medium">Signature (printed on report cards)</label>
+                  <div className="flex items-center gap-3">
+                    {editingStaff.signatureUrl ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img src={editingStaff.signatureUrl} alt="Signature" className="h-14 max-w-[180px] rounded border bg-white object-contain p-1" />
+                    ) : (
+                      <span className="text-sm text-muted-foreground">No signature yet</span>
+                    )}
+                    <input
+                      id="signature-file"
+                      type="file"
+                      accept="image/*"
+                      className="hidden"
+                      onChange={(e) => {
+                        const file = e.target.files?.[0];
+                        e.target.value = '';
+                        if (file) handleSignatureUpload(file);
+                      }}
+                    />
+                    <Button type="button" variant="outline" size="sm" disabled={isSigning} onClick={() => document.getElementById('signature-file')?.click()}>
+                      {isSigning ? 'Working...' : editingStaff.signatureUrl ? 'Replace' : 'Upload'}
+                    </Button>
+                    {editingStaff.signatureUrl && (
+                      <Button type="button" variant="ghost" size="sm" disabled={isSigning} onClick={handleSignatureRemove}>
+                        Remove
+                      </Button>
+                    )}
+                  </div>
+                  <p className="text-xs text-muted-foreground">
+                    Sign on white paper, take a clear photo or scan, and upload it. Use a plain background.
+                  </p>
+                </div>
+              )}
             </div>
           </div>
 

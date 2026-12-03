@@ -11,9 +11,9 @@ import { Badge } from '@/components/ui/badge';
 import { Separator } from '@/components/ui/separator';
 import { Download, FileText, Filter, Search } from 'lucide-react';
 import { toast } from 'sonner';
-import { fetchClasses, fetchSubjects, fetchAcademicYears, resultsApi, rankingsApi, attendanceApi, feesApi } from '@/lib/api';
-import { drawResultCanvas } from '@/lib/result-canvas';
-import { generateResultComment } from '@/lib/result-comment';
+import { fetchClasses, fetchSubjects, fetchAcademicYears, resultsApi, rankingsApi, attendanceApi, feesApi, reportApi } from '@/lib/api';
+import { drawResultCanvas, loadSignatureImages, Signatories, SignatureImages } from '@/lib/result-canvas';
+import { generateResultComment, generateHeadComment } from '@/lib/result-comment';
 
 interface ResultExportData {
   id: string;
@@ -315,6 +315,18 @@ export function ResultsExportContent() {
       toast.error('Could not fetch next term fees — that box will be left off the report cards');
     }
 
+    // Class teacher(s) and Headmaster/Principal signatures plus the term's report date (once per class)
+    let signatories: Signatories | undefined;
+    let signatureImages: SignatureImages | undefined;
+    try {
+      const info = await reportApi.getSignatories({ classId: selectedClass, academicYearId: selectedAcademicYear, term: selectedTerm });
+      signatories = { reportDate: info.reportDate, classTeachers: info.classTeachers, head: info.head };
+      signatureImages = await loadSignatureImages(signatories);
+    } catch (e) {
+      console.error('Signatories fetch failed:', e);
+      toast.error('Could not fetch signatures — the signature boxes will be blank');
+    }
+
     // Use class name from results data (already resolved) or fallback to classes list
     const className = results[0]?.className ||
       classes.find(c => String(c.id) === String(selectedClass))?.name || 'Class';
@@ -373,6 +385,9 @@ export function ResultsExportContent() {
           academicYear: yearLabel,
           position: positionLabel,
           autoComment,
+          headComment: generateHeadComment(currentAvg),
+          signatories,
+          signatureImages,
           attendance: attendanceByStudent[String(studentId)],
           nextTerm: nextTermData && nextTermData.students[String(studentId)]
             ? {
