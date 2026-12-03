@@ -37,6 +37,147 @@ export interface NextTermInfo {
   graduating?: boolean;
 }
 
+/** Who signs a class's report card (from reportApi.getSignatories). */
+export interface Signatories {
+  /** ISO date printed beside the signatures; blank prints today's date. */
+  reportDate?: string | null;
+  classTeachers: { name: string; signature: string | null }[];
+  head: { title: string; name: string; signature: string | null };
+}
+
+export interface SignatureImages {
+  classTeachers: (HTMLImageElement | null)[];
+  head: HTMLImageElement | null;
+}
+
+const loadImage = (src: string | null): Promise<HTMLImageElement | null> =>
+  new Promise((resolve) => {
+    if (!src) return resolve(null);
+    const img = new Image();
+    img.onload = () => resolve(img);
+    img.onerror = () => resolve(null);
+    img.src = src;
+  });
+
+/** Decode the signatures once per class so every card can draw them quickly. */
+export async function loadSignatureImages(s?: Signatories): Promise<SignatureImages> {
+  if (!s) return { classTeachers: [], head: null };
+  const [head, ...teachers] = await Promise.all([
+    loadImage(s.head.signature),
+    ...s.classTeachers.map((t) => loadImage(t.signature)),
+  ]);
+  return { classTeachers: teachers, head };
+}
+
+const formatReportDate = (iso?: string | null): string => {
+  const d = iso ? new Date(`${iso}T00:00:00`) : new Date();
+  return d.toLocaleDateString('en-GB'); // 14/09/2026
+};
+
+/**
+ * The two comment boxes at the foot of the report card: the class teacher's
+ * and the Headmaster's (below JSS 1) or Principal's, each with signature,
+ * name and date. Returns the y below the boxes.
+ */
+export function drawSignatureSection(
+  ctx: CanvasRenderingContext2D,
+  startY: number,
+  marginLeft: number,
+  contentWidth: number,
+  o: {
+    signatories?: Signatories;
+    images?: SignatureImages;
+    classComment?: string;
+    headComment?: string;
+  }
+): number {
+  const y = startY;
+  const boxW = (contentWidth - 60) / 2;
+  const boxH = 270;
+  const date = formatReportDate(o.signatories?.reportDate);
+  const headTitle = o.signatories?.head.title || 'Principal';
+  const boxes = [
+    {
+      title: "CLASS TEACHER'S COMMENT",
+      comment: o.classComment,
+      people: (o.signatories?.classTeachers || []).map((t, i) => ({ name: t.name, img: o.images?.classTeachers[i] || null })),
+    },
+    {
+      title: `${headTitle.toUpperCase()}'S COMMENT`,
+      comment: o.headComment,
+      people: o.signatories?.head.name || o.images?.head
+        ? [{ name: o.signatories?.head.name || '', img: o.images?.head || null }]
+        : [],
+    },
+  ];
+
+  boxes.forEach((box, i) => {
+    const bx = marginLeft + i * (boxW + 60);
+    ctx.strokeStyle = '#000';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(bx, y, boxW, boxH);
+
+    ctx.font = 'bold 24px serif';
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#000';
+    ctx.fillText(box.title, bx + boxW / 2, y + 30);
+
+    if (box.comment) {
+      ctx.font = '22px serif';
+      ctx.fillStyle = '#222';
+      ctx.textAlign = 'left';
+      const words = box.comment.split(' ');
+      let line = '';
+      let lineY = y + 70;
+      const maxW = boxW - 40;
+      for (const word of words) {
+        const test = line + (line ? ' ' : '') + word;
+        if (ctx.measureText(test).width > maxW && line) {
+          ctx.fillText(line, bx + 20, lineY);
+          lineY += 28;
+          line = word;
+          if (lineY > y + boxH - 110) break;
+        } else {
+          line = test;
+        }
+      }
+      if (line) ctx.fillText(line, bx + 20, lineY);
+    }
+
+    // Signature(s) side by side above the dashed line, names under it.
+    const lineY = y + boxH - 58;
+    const people = box.people.length ? box.people : [{ name: '', img: null }];
+    const slotW = (boxW - 60) / people.length;
+    people.forEach((p, k) => {
+      const sx = bx + 30 + k * slotW;
+      if (p.img) {
+        const maxH = 70;
+        const scale = Math.min((slotW - 20) / p.img.width, maxH / p.img.height, 1);
+        const w = p.img.width * scale;
+        const h = p.img.height * scale;
+        ctx.drawImage(p.img, sx + (slotW - w) / 2, lineY - h - 2, w, h);
+      }
+      ctx.setLineDash([6, 6]);
+      ctx.strokeStyle = '#000';
+      ctx.beginPath();
+      ctx.moveTo(sx, lineY);
+      ctx.lineTo(sx + slotW - 12, lineY);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.font = '20px serif';
+      ctx.fillStyle = '#333';
+      ctx.textAlign = 'center';
+      ctx.fillText(p.name || 'Sign.', sx + (slotW - 12) / 2, lineY + 24);
+    });
+
+    ctx.font = '22px serif';
+    ctx.fillStyle = '#000';
+    ctx.textAlign = 'left';
+    ctx.fillText(`Date: ${date}`, bx + 30, y + boxH - 10);
+  });
+  return y + boxH + 40;
+}
+
 export interface ResultCanvasOptions {
   studentName: string;
   studentId: string;
@@ -48,6 +189,10 @@ export interface ResultCanvasOptions {
   attendance?: AttendanceSummary;
   nextTerm?: NextTermInfo;
   autoComment?: string;
+  /** Headmaster's / Principal's comment, from the average. */
+  headComment?: string;
+  signatories?: Signatories;
+  signatureImages?: SignatureImages;
 }
 
 /**
@@ -311,59 +456,13 @@ export async function drawResultCanvas(opts: ResultCanvasOptions): Promise<Blob>
 
   if (opts.nextTerm) y = drawNextTermSection(ctx, y, marginLeft, contentWidth, opts.nextTerm);
 
-  // Signature & Comment boxes
-  const boxW = (contentWidth - 60) / 2;
-  const boxH = 220;
-  const sigTitles = ["CLASS TEACHER'S SIGNATURE & COMMENT", "HEAD TEACHER'S SIGNATURE & COMMENT"];
-
-  sigTitles.forEach((title, i) => {
-    const bx = marginLeft + i * (boxW + 60);
-    ctx.strokeStyle = '#000';
-    ctx.lineWidth = 1;
-    ctx.strokeRect(bx, y, boxW, boxH);
-
-    ctx.font = 'bold 24px serif';
-    ctx.textAlign = 'center';
-    ctx.fillStyle = '#000';
-    ctx.fillText(title, bx + boxW / 2, y + 30);
-
-    // Auto comment in class teacher box (left box only)
-    if (i === 0 && opts.autoComment) {
-      ctx.font = '22px serif';
-      ctx.fillStyle = '#222';
-      ctx.textAlign = 'left';
-      const words = opts.autoComment.split(' ');
-      let line = '';
-      let lineY = y + 85;
-      const maxW = boxW - 40;
-      for (const word of words) {
-        const test = line + (line ? ' ' : '') + word;
-        if (ctx.measureText(test).width > maxW && line) {
-          ctx.fillText(line, bx + 20, lineY);
-          lineY += 28;
-          line = word;
-          if (lineY > y + boxH - 70) break;
-        } else {
-          line = test;
-        }
-      }
-      if (line) ctx.fillText(line, bx + 20, lineY);
-    }
-
-    // Signature line near bottom
-    ctx.setLineDash([6, 6]);
-    ctx.beginPath();
-    ctx.moveTo(bx + 30, y + boxH - 50);
-    ctx.lineTo(bx + boxW - 30, y + boxH - 50);
-    ctx.stroke();
-    ctx.setLineDash([]);
-
-    ctx.font = '22px serif';
-    ctx.fillStyle = '#555';
-    ctx.textAlign = 'center';
-    ctx.fillText('Signature', bx + boxW / 2, y + boxH - 20);
+  // Comment and signature boxes
+  y = drawSignatureSection(ctx, y, marginLeft, contentWidth, {
+    signatories: opts.signatories,
+    images: opts.signatureImages,
+    classComment: opts.autoComment,
+    headComment: opts.headComment,
   });
-  y += boxH + 40;
 
   // Footer
   y += 30;

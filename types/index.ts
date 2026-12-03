@@ -66,6 +66,8 @@ export interface Staff {
   qualification?: string;
   bankName?: string;
   accountNumber?: string;
+  /** URL of the signature printed on report cards, if one was uploaded */
+  signatureUrl?: string;
 }
 
 // Parent-specific types

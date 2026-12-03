@@ -1120,6 +1120,10 @@ export interface AcademicYearNextTermFields {
   first_term_resumes?: string | null;
   second_term_resumes?: string | null;
   third_term_resumes?: string | null;
+  /** Date printed beside the signatures on each term's report card. */
+  first_term_report_date?: string | null;
+  second_term_report_date?: string | null;
+  third_term_report_date?: string | null;
 }
 
 export const academicYearsApi = {
@@ -1490,6 +1494,7 @@ export const usersApi = {
         department: createdStaff.department || '',
         assignedClasses: createdStaff.assigned_classes?.map((c: any) => c.name) || [],
         assignedClassId: createdStaff.assigned_classes?.[0]?.id?.toString(),
+        signatureUrl: createdStaff.signature || undefined,
         assignedClassAcademicYearId: createdStaff.assigned_classes?.[0]?.academic_year?.toString(),
         assignedSubjects: createdStaff.subjects?.map((s: any) => s.name) || [],
         joiningDate: createdStaff.joining_date,
@@ -1571,7 +1576,8 @@ export const usersApi = {
           updatedStaff = await handleApiResponse<any>(assignResponse);
         } catch (assignError) {
           console.error('Failed to assign class to staff on update:', assignError);
-          // Fall through and still return staff with old assignment
+          // e.g. the class already has two class teachers: let the form show why.
+          throw assignError;
         }
       }
 
@@ -1584,6 +1590,7 @@ export const usersApi = {
         department: updatedStaff.department || '',
         assignedClasses: updatedStaff.assigned_classes?.map((c: any) => c.name) || [],
         assignedClassId: updatedStaff.assigned_classes?.[0]?.id?.toString(),
+        signatureUrl: updatedStaff.signature || undefined,
         assignedClassAcademicYearId: updatedStaff.assigned_classes?.[0]?.academic_year?.toString(),
         assignedSubjects: updatedStaff.subjects?.map((s: any) => s.name) || [],
         joiningDate: updatedStaff.joining_date,
@@ -1628,7 +1635,24 @@ export const usersApi = {
       qualification: item.qualification,
       bankName: item.bank_name || '',
       accountNumber: item.account_number || '',
+      signatureUrl: item.signature || undefined,
     }));
+  },
+
+  /** Upload (or replace) a staff member's report-card signature. */
+  uploadSignature: async (id: string, file: File): Promise<string | undefined> => {
+    const form = new FormData();
+    form.append('signature', file);
+    const headers = { ...getAuthHeaders() } as Record<string, string>;
+    delete headers['Content-Type']; // the browser sets the multipart boundary
+    const response = await fetch(`${API_BASE_URL}/staff/${id}/signature/`, { method: 'POST', headers, body: form });
+    const data = await handleApiResponse<any>(response);
+    return data.signature || undefined;
+  },
+
+  removeSignature: async (id: string): Promise<void> => {
+    const response = await fetch(`${API_BASE_URL}/staff/${id}/signature/`, { method: 'DELETE', headers: getAuthHeaders() });
+    await handleApiResponse<any>(response);
   },
 
   getParents: async (): Promise<Parent[]> => {
@@ -1790,6 +1814,28 @@ export const attendanceApi = {
       classPeriodId: a.class_period.toString(),
       remarks: a.remarks || '',
     }));
+  },
+};
+
+export interface ReportSignatories {
+  reportDate: string | null;
+  classTeachers: { name: string; signature: string | null }[];
+  head: { title: string; name: string; signature: string | null };
+}
+
+export const reportApi = {
+  /** Who signs a class's report card, their signatures, and the term's report date. */
+  getSignatories: async (params: { classId: string; academicYearId?: string; term?: string }): Promise<ReportSignatories> => {
+    const query = new URLSearchParams({ class_id: params.classId });
+    if (params.academicYearId) query.set('academic_year', params.academicYearId);
+    if (params.term) query.set('term', params.term);
+    const response = await fetch(`${API_BASE_URL}/report-signatories/?${query}`, { headers: getAuthHeaders() });
+    const data = await handleApiResponse<any>(response);
+    return {
+      reportDate: data.report_date || null,
+      classTeachers: data.class_teachers || [],
+      head: data.head || { title: 'Principal', name: '', signature: null },
+    };
   },
 };
 

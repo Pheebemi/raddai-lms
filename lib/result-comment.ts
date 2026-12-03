@@ -85,3 +85,13 @@ export function generateResultComment(params: {
 
   return `${levelPhrase}${positionPhrase}.${improvementPhrase}${recommendation}`;
 }
+
+/** Short comment for the Headmaster / Principal box, from the student's average percentage. */
+export function generateHeadComment(avgPercentage: number): string {
+  if (avgPercentage >= 80) return 'EXCELLENT RESULT. KEEP IT UP.';
+  if (avgPercentage >= 70) return 'VERY GOOD RESULT. KEEP IT UP.';
+  if (avgPercentage >= 60) return 'GOOD RESULT. PUT IN MORE EFFORT.';
+  if (avgPercentage >= 50) return 'FAIR RESULT. PUT IN MORE EFFORT.';
+  if (avgPercentage >= 40) return 'POOR RESULT. YOU MUST WORK HARDER.';
+  return 'VERY POOR RESULT. SERIOUS IMPROVEMENT IS NEEDED.';
+}
