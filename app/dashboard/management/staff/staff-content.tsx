@@ -774,7 +774,7 @@ export function StaffManagementContent() {
                   </SelectContent>
                 </Select>
                 <p className="text-xs text-muted-foreground">
-                  Update which class this staff member is set as class teacher for. A class can have two class teachers.
+                  Update which class this staff member is set as class teacher for.
                 </p>
               </div>
               {editingStaff && (
