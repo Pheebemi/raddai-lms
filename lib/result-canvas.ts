@@ -189,6 +189,8 @@ export interface ResultCanvasOptions {
   attendance?: AttendanceSummary;
   nextTerm?: NextTermInfo;
   autoComment?: string;
+  /** Pre-Nursery to Nursery 2 have no 3rd CA: leave that column off the table. */
+  hideCa3?: boolean;
   /** Headmaster's / Principal's comment, from the average. */
   headComment?: string;
   signatories?: Signatories;
@@ -335,8 +337,9 @@ export async function drawResultCanvas(opts: ResultCanvasOptions): Promise<Blob>
   y += 60;
 
   // Table
-  const colWidths = [80, 560, 120, 120, 120, 220, 240, 160];
-  const headers = ['SN', 'SUBJECT', 'CA1', 'CA2', 'CA3', 'EXAM', 'TOTAL', 'GRADE'];
+  const withoutCa3 = <T,>(cells: T[]): T[] => (opts.hideCa3 ? cells.filter((_, i) => i !== 4) : cells);
+  const colWidths = withoutCa3([80, 560, 120, 120, 120, 220, 240, 160]);
+  const headers = withoutCa3(['SN', 'SUBJECT', 'CA1', 'CA2', 'CA3', 'EXAM', 'TOTAL', 'GRADE']);
   const rowHeight = 60;
   const totalColWidth = colWidths.reduce((a, b) => a + b, 0);
   const scaledColWidths = colWidths.map(w => (w / totalColWidth) * contentWidth);
@@ -361,7 +364,7 @@ export async function drawResultCanvas(opts: ResultCanvasOptions): Promise<Blob>
   y += rowHeight;
 
   opts.rows.forEach((row, i) => {
-    drawTableRow(y, [
+    drawTableRow(y, withoutCa3([
       (i + 1).toString(),
       row.subjectName.toUpperCase(),
       row.ca1.toString(),
@@ -370,7 +373,7 @@ export async function drawResultCanvas(opts: ResultCanvasOptions): Promise<Blob>
       row.exam.toString(),
       row.total.toString(),
       row.grade,
-    ], false);
+    ]), false);
     y += rowHeight;
   });
 
