@@ -12,6 +12,7 @@ import { Separator } from '@/components/ui/separator';
 import { Download, FileText, Filter, Search } from 'lucide-react';
 import { toast } from 'sonner';
 import { fetchClasses, fetchSubjects, fetchAcademicYears, resultsApi, rankingsApi, attendanceApi, feesApi, reportApi } from '@/lib/api';
+import { isEarlyYearsGrade } from '@/lib/score-scheme';
 import { drawResultCanvas, loadSignatureImages, Signatories, SignatureImages } from '@/lib/result-canvas';
 import { generateResultComment, generateHeadComment } from '@/lib/result-comment';
 
@@ -32,6 +33,8 @@ interface ResultExportData {
   total_marks: number;
   percentage: number;
   grade: string;
+  /** Class level; below 1 (Pre-Nursery to Nursery 2) means no 3rd CA */
+  classGrade?: number | string | null;
   remarks: string;
   uploadedBy: string;
   uploadDate: string;
@@ -153,6 +156,7 @@ export function ResultsExportContent() {
           total_marks: result.total_marks,
           percentage: result.percentage,
           grade: result.grade,
+          classGrade: result.classGrade,
           remarks: result.remarks ?? '',
           uploadedBy: result.teacherId || 'Unknown',
           uploadDate: result.createdAt,
@@ -194,9 +198,11 @@ export function ResultsExportContent() {
 
     setIsExporting(true);
     try {
-      // Generate CSV content
+      // Pre-Nursery to Nursery 2 have no 3rd CA: leave the column off when every row is from those classes
+      const hideCa3 = results.length > 0 && results.every(r => isEarlyYearsGrade(r.classGrade));
+      const keepCa3 = <T,>(cells: T[], ca3Index: number): T[] => (hideCa3 ? cells.filter((_, i) => i !== ca3Index) : cells);
       const csvContent = [
-        [
+        keepCa3([
           'Student ID',
           'Student Name',
           'Class',
@@ -214,8 +220,8 @@ export function ResultsExportContent() {
           'Remarks',
           'Uploaded By',
           'Upload Date'
-        ].join(','),
-        ...results.map(result => [
+        ], 8).join(','),
+        ...results.map(result => keepCa3([
           result.studentId,
           `"${result.studentName}"`,
           `"${result.className}"`,
@@ -233,7 +239,7 @@ export function ResultsExportContent() {
           `"${result.remarks || ''}"`,
           `"${result.uploadedBy}"`,
           result.uploadDate
-        ].join(','))
+        ], 8).join(','))
       ].join('\n');
 
       // Create and download file
@@ -385,6 +391,7 @@ export function ResultsExportContent() {
           academicYear: yearLabel,
           position: positionLabel,
           autoComment,
+          hideCa3: studentResults.length > 0 && studentResults.every(r => isEarlyYearsGrade(r.classGrade)),
           headComment: generateHeadComment(currentAvg),
           signatories,
           signatureImages,
