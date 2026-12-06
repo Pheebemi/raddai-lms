@@ -58,7 +58,7 @@ export function ResultsContent() {
           }
         }
 
-        if (user?.role === 'student') {
+        if (user?.role === 'student' || user?.role === 'parent') {
           const years = await fetchAcademicYears();
           const active = years.find((y: any) => y.is_active) || years[0];
           if (active) {
@@ -100,7 +100,7 @@ export function ResultsContent() {
     }
 
     // For students, only show results for terms management has enabled
-    if (user?.role === 'student' && visibleTerms.size < 3) {
+    if ((user?.role === 'student' || user?.role === 'parent') && visibleTerms.size < 3) {
       filtered = filtered.filter(result => visibleTerms.has(result.term));
     }
 
@@ -714,7 +714,7 @@ export function ResultsContent() {
   }
 
   // Results hidden by management
-  if (anyTermVisible === false && user?.role === 'student') {
+  if (anyTermVisible === false && (user?.role === 'student' || user?.role === 'parent')) {
     return (
       <div className="space-y-6">
         <div>
@@ -728,7 +728,7 @@ export function ResultsContent() {
             </div>
             <h2 className="text-xl font-semibold text-foreground">Results Not Yet Available</h2>
             <p className="text-sm text-muted-foreground text-center max-w-sm">
-              Your results have not been released yet. Please check back later or contact the school administration.
+              Results have not been released yet. Please check back later or contact the school administration.
             </p>
           </CardContent>
         </Card>
