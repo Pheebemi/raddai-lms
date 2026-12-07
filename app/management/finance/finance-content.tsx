@@ -323,6 +323,7 @@ export function FinanceManagementContent() {
     gender: 'all',
     department: 'all',
     studentType: 'new' as FeeStructure['studentType'],
+    term: 'all',
     section: 'all',
     amount: '',
     description: '',
@@ -409,6 +410,7 @@ export function FinanceManagementContent() {
       gender: 'all',
       department: 'all',
       studentType: 'new',
+      term: 'all',
       section: 'all',
       amount: '',
       description: '',
@@ -425,6 +427,7 @@ export function FinanceManagementContent() {
       gender: structure.gender || 'all',
       department: structure.department || 'all',
       studentType: structure.studentType || 'new',
+      term: structure.term || 'all',
       section: structure.section || 'all',
       amount: String(structure.amount),
       description: structure.description || '',
@@ -447,6 +450,7 @@ export function FinanceManagementContent() {
         gender: (structureForm.gender === 'all' ? '' : structureForm.gender) as FeeStructure['gender'],
         department: (isSeniorSecondary && structureForm.department !== 'all' ? structureForm.department : '') as FeeStructure['department'],
         student_type: structureForm.studentType,
+        term: (structureForm.term === 'all' ? '' : structureForm.term) as FeeStructure['term'],
         // Only a Returning rate can override a single section; New-intake fees always apply grade-wide.
         section: isReturning && structureForm.section !== 'all' ? structureForm.section : '',
         amount: parseFloat(structureForm.amount),
@@ -466,6 +470,7 @@ export function FinanceManagementContent() {
         feeType: data.fee_type,
         gender: data.gender || '',
         department: data.department || '',
+        term: data.term || '',
         studentType: data.student_type || 'new',
         amount: parseFloat(data.amount),
         description: data.description,
@@ -779,6 +784,7 @@ export function FinanceManagementContent() {
                       <TableHead>Department</TableHead>
                       <TableHead>Student Type</TableHead>
                       <TableHead>Fee Type</TableHead>
+                      <TableHead>Term</TableHead>
                       <TableHead>Amount</TableHead>
                       <TableHead>Description</TableHead>
                       {canEditFees && <TableHead className="text-right">Actions</TableHead>}
@@ -802,6 +808,7 @@ export function FinanceManagementContent() {
                         <TableCell>
                           <Badge variant="outline">{fs.feeType}</Badge>
                         </TableCell>
+                        <TableCell className="capitalize">{fs.term ? `${fs.term} term` : 'All terms'}</TableCell>
                         <TableCell>₦{fs.amount.toLocaleString()}</TableCell>
                         <TableCell>{fs.description || '-'}</TableCell>
                         {canEditFees && (
@@ -826,7 +833,7 @@ export function FinanceManagementContent() {
                     ))}
                     {feeStructures.length === 0 && (
                       <TableRow>
-                        <TableCell colSpan={canEditFees ? 9 : 8} className="text-center text-sm text-muted-foreground">
+                        <TableCell colSpan={canEditFees ? 10 : 9} className="text-center text-sm text-muted-foreground">
                           No fee structures defined yet.
                         </TableCell>
                       </TableRow>
@@ -975,6 +982,27 @@ export function FinanceManagementContent() {
                   </Select>
                   <p className="text-xs text-muted-foreground">
                     Returning students without a rate here are billed the New rate for this class.
+                  </p>
+                </div>
+
+                <div className="space-y-2">
+                  <Label>Applies to</Label>
+                  <Select
+                    value={structureForm.term}
+                    onValueChange={(value) => setStructureForm((s) => ({ ...s, term: value }))}
+                  >
+                    <SelectTrigger>
+                      <SelectValue placeholder="All terms" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="all">All terms</SelectItem>
+                      <SelectItem value="first">First term only</SelectItem>
+                      <SelectItem value="second">Second term only</SelectItem>
+                      <SelectItem value="third">Third term only</SelectItem>
+                    </SelectContent>
+                  </Select>
+                  <p className="text-xs text-muted-foreground">
+                    Leave on All terms unless this term charges a different fee. A rate for one term wins over the All terms rate for that term.
                   </p>
                 </div>
 

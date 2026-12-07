@@ -71,6 +71,8 @@ export function FeesContent() {
   });
   const [paymentAmount, setPaymentAmount] = useState<number | ''>('');
   const [currentFeeAmount, setCurrentFeeAmount] = useState<number | null>(null);
+  // What the student pays across all three terms (each term can have its own rate)
+  const [sessionTotalFee, setSessionTotalFee] = useState<number | null>(null);
   const [isFeeAmountLoading, setIsFeeAmountLoading] = useState(false);
 
   // Update payment data when academic years load
@@ -180,11 +182,14 @@ export function FeesContent() {
     setIsFeeAmountLoading(true);
     const studentId = user?.role === 'parent' ? selectedChild?.id : undefined;
 
-    getStudentTermFee(paymentData.academicYear, studentId)
-      .then(data => setCurrentFeeAmount(data.fee ?? null))
+    getStudentTermFee(paymentData.academicYear, studentId, paymentData.term)
+      .then(data => {
+        setCurrentFeeAmount(data.fee ?? null);
+        setSessionTotalFee(data.session_total ?? null);
+      })
       .catch(() => setCurrentFeeAmount(null))
       .finally(() => setIsFeeAmountLoading(false));
-  }, [paymentData.academicYear, user?.role, selectedChild?.id]);
+  }, [paymentData.academicYear, paymentData.term, user?.role, selectedChild?.id]);
 
   // Handle redirect back from Flutterwave
   useEffect(() => {
@@ -615,7 +620,7 @@ export function FeesContent() {
     ? (() => {
         const childPayments = payments.filter(p => p.studentId === selectedChild.id);
         const paid = childPayments.filter(p => p.status === 'paid').reduce((s, p) => s + (p.totalAmount ?? p.amount), 0);
-        const total = currentFeeAmount !== null ? currentFeeAmount * 3 : 0;
+        const total = sessionTotalFee ?? (currentFeeAmount !== null ? currentFeeAmount * 3 : 0);
         return Math.max(total - paid, 0);
       })()
     : serverPendingFees;
