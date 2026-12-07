@@ -25,13 +25,14 @@ export interface PaymentRow {
 
 export const studentName = (student: Student) => `${student.user.firstName} ${student.user.lastName}`.trim();
 
-// Mirrors the server's tuition lookup (most specific rate wins) so a student with
+// Mirrors the server's tuition lookup (a rate for the term wins, then the most specific rate) so a student with
 // no payment yet still shows the fee they owe.
 export const tuitionFor = (
   student: Student,
   grade: number,
   yearId: string,
-  structures: FeeStructure[]
+  structures: FeeStructure[],
+  term?: Term
 ): number | null => {
   const pick = (studentType: string) =>
     structures
@@ -40,11 +41,14 @@ export const tuitionFor = (
         s.academicYearId === yearId &&
         s.grade === grade &&
         s.studentType === studentType &&
+        (!s.term || !term || s.term === term) &&
         (!s.gender || s.gender === student.gender) &&
         (!s.department || s.department === student.department) &&
         (!s.section || s.section === student.section)
       )
       .sort((a, b) =>
+        // A rate set for this term beats the all-terms rate, then the most specific class/student.
+        Number(!!b.term) - Number(!!a.term) ||
         Number(!!b.section) - Number(!!a.section) ||
         Number(!!b.gender) - Number(!!a.gender) ||
         Number(!!b.department) - Number(!!a.department)
@@ -73,7 +77,7 @@ export const buildPaymentRows = (
       const paid = record?.amount ?? 0;
       // Measure against today's fee: a payment keeps the total from when it was
       // recorded, which is stale once the fee has been changed.
-      const fee = tuitionFor(student, grade, yearId, feeStructures) ?? (record?.totalAmount || null);
+      const fee = tuitionFor(student, grade, yearId, feeStructures, term) ?? (record?.totalAmount || null);
       let state: PayState = 'unpaid';
       if (fee != null ? paid >= fee && paid > 0 : record?.status === 'paid') state = 'paid';
       else if (paid > 0) state = 'partial';

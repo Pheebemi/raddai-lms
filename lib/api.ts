@@ -601,6 +601,7 @@ export const feeStructureApi = {
       feeType: item.fee_type,
       gender: item.gender || '',
       department: item.department || '',
+      term: item.term || '',
       studentType: item.student_type || 'new',
       amount: parseFloat(item.amount),
       description: item.description,
@@ -627,6 +628,7 @@ export const feeStructureApi = {
       feeType: item.fee_type,
       gender: item.gender || '',
       department: item.department || '',
+      term: item.term || '',
       studentType: item.student_type || 'new',
       amount: parseFloat(item.amount),
       description: item.description,
@@ -652,6 +654,7 @@ export const feeStructureApi = {
       feeType: item.fee_type,
       gender: item.gender || '',
       department: item.department || '',
+      term: item.term || '',
       studentType: item.student_type || 'new',
       amount: parseFloat(item.amount),
       description: item.description,
@@ -668,6 +671,7 @@ export const feeStructureApi = {
     department?: 'science' | 'arts' | '';
     student_type?: 'new' | 'returning';
     section?: string;
+    term?: 'first' | 'second' | 'third' | '';
   }) => {
     const response = await fetch(`${API_BASE_URL}/fee-structures/`, {
       method: 'POST',
@@ -687,6 +691,7 @@ export const feeStructureApi = {
     department?: 'science' | 'arts' | '';
     student_type?: 'new' | 'returning';
     section?: string;
+    term?: 'first' | 'second' | 'third' | '';
   }) => {
     const response = await fetch(`${API_BASE_URL}/fee-structures/${id}/`, {
       method: 'PATCH',
@@ -1167,9 +1172,10 @@ export const academicYearsApi = {
   },
 };
 
-export const getStudentTermFee = async (academicYearId: string, studentId?: string) => {
+export const getStudentTermFee = async (academicYearId: string, studentId?: string, term?: string) => {
   const params = new URLSearchParams({ academic_year: academicYearId });
   if (studentId) params.append('student_id', studentId);
+  if (term) params.append('term', term);
   const response = await fetch(`${API_BASE_URL}/fees/student-term-fee/?${params}`, {
     headers: getAuthHeaders(),
   });

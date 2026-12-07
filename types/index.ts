@@ -153,6 +153,8 @@ export interface FeeStructure {
   /** Blank applies to every section of the grade; set to override just one (e.g. "A"). */
   section?: string;
   feeType: 'tuition' | 'examination' | 'transport' | 'hostel' | 'other';
+  /** Blank applies to every term; set to charge a different rate in just that term. */
+  term?: 'first' | 'second' | 'third' | '';
   gender?: 'male' | 'female' | '';
   department?: 'science' | 'arts' | '';
   studentType: 'new' | 'returning';
