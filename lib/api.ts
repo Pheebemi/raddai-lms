@@ -1078,6 +1078,21 @@ export const fetchSubjects = async () => {
   return handleApiResponse<any>(response);
 };
 
+export interface SubjectEnrollment {
+  subjectName: string;
+  students: { id: string; studentId: string; name: string; enrolled: boolean }[];
+}
+
+const mapSubjectEnrollment = (data: any): SubjectEnrollment => ({
+  subjectName: data.subject_name,
+  students: (data.students || []).map((s: any) => ({
+    id: s.id.toString(),
+    studentId: s.student_id,
+    name: s.name,
+    enrolled: !!s.enrolled,
+  })),
+});
+
 export const subjectsApi = {
   getAll: async (grade?: number) => {
     const url = grade
@@ -1090,10 +1105,11 @@ export const subjectsApi = {
       code: s.code || '',
       description: s.description || '',
       grades: s.grades || [],
+      isOptional: !!s.is_optional,
     }));
   },
 
-  create: async (payload: { name: string; code?: string; description?: string; grades?: number[] }) => {
+  create: async (payload: { name: string; code?: string; description?: string; grades?: number[]; is_optional?: boolean }) => {
     const response = await fetch(`${API_BASE_URL}/subjects/`, {
       method: 'POST',
       headers: getAuthHeaders(),
@@ -1102,13 +1118,31 @@ export const subjectsApi = {
     return handleApiResponse<any>(response);
   },
 
-  update: async (id: string, payload: { name?: string; code?: string; description?: string; grades?: number[] }) => {
+  update: async (id: string, payload: { name?: string; code?: string; description?: string; grades?: number[]; is_optional?: boolean }) => {
     const response = await fetch(`${API_BASE_URL}/subjects/${id}/`, {
       method: 'PATCH',
       headers: getAuthHeaders(),
       body: JSON.stringify(payload),
     });
     return handleApiResponse<any>(response);
+  },
+
+  /** Who takes an optional subject (IRK, CRK...) in one class. */
+  getEnrollment: async (subjectId: string, classId: string): Promise<SubjectEnrollment> => {
+    const response = await fetch(`${API_BASE_URL}/subjects/${subjectId}/enrollment/?class_id=${classId}`, {
+      headers: getAuthHeaders(),
+    });
+    return mapSubjectEnrollment(await handleApiResponse<any>(response));
+  },
+
+  /** Management: save the students who take the subject in that class. */
+  saveEnrollment: async (subjectId: string, classId: string, studentIds: string[]): Promise<SubjectEnrollment> => {
+    const response = await fetch(`${API_BASE_URL}/subjects/${subjectId}/enrollment/`, {
+      method: 'PUT',
+      headers: getAuthHeaders(),
+      body: JSON.stringify({ class_id: classId, student_ids: studentIds.map(Number) }),
+    });
+    return mapSubjectEnrollment(await handleApiResponse<any>(response));
   },
 
   delete: async (id: string) => {
