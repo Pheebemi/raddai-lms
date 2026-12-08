@@ -43,6 +43,8 @@ export default function UploadResultsPage() {
   const [allClasses, setAllClasses] = useState<any[]>([]); // Store all classes
   const [classes, setClasses] = useState<any[]>([]); // Filtered classes for display
   const [subjects, setSubjects] = useState<any[]>([]);
+  // Set when the chosen subject is optional, so the list shows only the students who take it
+  const [optionalSubjectName, setOptionalSubjectName] = useState<string | null>(null);
   const [academicYears, setAcademicYears] = useState<any[]>([]);
 
   // Marks are split differently by class level: Pre-Nursery to Nursery 2 use
@@ -220,10 +222,21 @@ export default function UploadResultsPage() {
 
           // Filter by class ID so we only show students whose current class is this exact class
           // (avoids showing e.g. JSS3 A 2026-2027 students when viewing JSS3 A 2025-2026)
-          const classStudents = allStudents.filter(student => {
+          let classStudents = allStudents.filter(student => {
             const studentClassId = student.classId;
             return studentClassId != null && studentClassId !== '' && studentClassId === selectedClass;
           });
+
+          // Optional subject (IRK, CRK...): only the students management chose for it
+          const chosenSubject = subjects.find(sub => String(sub.id) === String(selectedSubject));
+          if (chosenSubject?.isOptional) {
+            const enrollment = await subjectsApi.getEnrollment(String(selectedSubject), String(selectedClass));
+            const taking = new Set(enrollment.students.filter(st => st.enrolled).map(st => String(st.id)));
+            classStudents = classStudents.filter(student => taking.has(String(student.id)));
+            setOptionalSubjectName(chosenSubject.name);
+          } else {
+            setOptionalSubjectName(null);
+          }
 
           // Create students with results, pre-populating with existing data if available
           const studentsWithResults = classStudents.map(student => {
@@ -264,7 +277,7 @@ export default function UploadResultsPage() {
     };
 
     fetchStudentsForClass();
-  }, [selectedClass, selectedSubject, selectedAcademicYear, selectedTerm, classes]);
+  }, [selectedClass, selectedSubject, selectedAcademicYear, selectedTerm, classes, subjects]);
 
   const updateStudentResult = (studentId: string, field: string, value: string | number) => {
     setStudents(prev =>
@@ -504,6 +517,13 @@ export default function UploadResultsPage() {
           </div>
         </CardContent>
       </Card>
+
+      {optionalSubjectName && (
+        <p className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+          {optionalSubjectName} is a subject students choose. Only the students chosen for it are listed
+          {students.length === 0 ? ', and nobody is chosen for this class yet. Ask management to choose them on the Subjects page.' : '. Management chooses them on the Subjects page.'}
+        </p>
+      )}
 
       {/* Results Input */}
       {students.length > 0 && (

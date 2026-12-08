@@ -8,9 +8,10 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Badge } from '@/components/ui/badge';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
-import { subjectsApi, classesApi } from '@/lib/api';
+import { subjectsApi, classesApi, SubjectEnrollment } from '@/lib/api';
+import { Checkbox } from '@/components/ui/checkbox';
 import { toast } from 'sonner';
-import { BookOpen, Plus, Trash2, Pencil, Search } from 'lucide-react';
+import { BookOpen, Plus, Trash2, Pencil, Search, Users } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
 interface Subject {
@@ -19,6 +20,7 @@ interface Subject {
   code: string;
   description: string;
   grades: number[];
+  isOptional: boolean;
 }
 
 export default function SubjectsPage() {
@@ -28,9 +30,18 @@ export default function SubjectsPage() {
   const [search, setSearch] = useState('');
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editTarget, setEditTarget] = useState<Subject | null>(null);
-  const [form, setForm] = useState({ name: '', code: '', description: '', grades: [] as number[] });
+  const [form, setForm] = useState({ name: '', code: '', description: '', grades: [] as number[], is_optional: false });
   const [saving, setSaving] = useState(false);
   const [deleting, setDeleting] = useState<string | null>(null);
+  const [allClasses, setAllClasses] = useState<any[]>([]);
+
+  // "Choose students" for an optional subject (IRK, CRK...)
+  const [pickSubject, setPickSubject] = useState<Subject | null>(null);
+  const [pickClassId, setPickClassId] = useState('');
+  const [pickData, setPickData] = useState<SubjectEnrollment | null>(null);
+  const [pickChosen, setPickChosen] = useState<Set<string>>(new Set());
+  const [pickLoading, setPickLoading] = useState(false);
+  const [pickSaving, setPickSaving] = useState(false);
 
   useEffect(() => { fetchData(); }, []);
 
@@ -42,6 +53,7 @@ export default function SubjectsPage() {
         classesApi.getAll(),
       ]);
       setSubjects(subjectsData);
+      setAllClasses(classesData);
 
       // Build unique grade options from actual classes in DB
       const gradeMap: Record<number, string> = {};
@@ -64,13 +76,13 @@ export default function SubjectsPage() {
 
   const openCreate = () => {
     setEditTarget(null);
-    setForm({ name: '', code: '', description: '', grades: [] });
+    setForm({ name: '', code: '', description: '', grades: [], is_optional: false });
     setDialogOpen(true);
   };
 
   const openEdit = (subject: Subject) => {
     setEditTarget(subject);
-    setForm({ name: subject.name, code: subject.code, description: subject.description, grades: subject.grades });
+    setForm({ name: subject.name, code: subject.code, description: subject.description, grades: subject.grades, is_optional: subject.isOptional });
     setDialogOpen(true);
   };
 
@@ -102,6 +114,56 @@ export default function SubjectsPage() {
       setSaving(false);
     }
   };
+
+  const openPick = (subject: Subject) => {
+    setPickSubject(subject);
+    setPickClassId('');
+    setPickData(null);
+    setPickChosen(new Set());
+  };
+
+  const loadPick = async (subject: Subject, classId: string) => {
+    setPickClassId(classId);
+    setPickLoading(true);
+    try {
+      const data = await subjectsApi.getEnrollment(subject.id, classId);
+      setPickData(data);
+      setPickChosen(new Set(data.students.filter(st => st.enrolled).map(st => st.id)));
+    } catch (e: any) {
+      setPickData(null);
+      toast.error(e?.message || 'Could not load the students');
+    } finally {
+      setPickLoading(false);
+    }
+  };
+
+  const togglePick = (id: string) => {
+    setPickChosen(prev => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id); else next.add(id);
+      return next;
+    });
+  };
+
+  const savePick = async () => {
+    if (!pickSubject || !pickClassId) return;
+    setPickSaving(true);
+    try {
+      await subjectsApi.saveEnrollment(pickSubject.id, pickClassId, Array.from(pickChosen));
+      toast.success(`${pickChosen.size} student${pickChosen.size === 1 ? '' : 's'} take ${pickSubject.name} in this class`);
+      setPickSubject(null);
+    } catch (e: any) {
+      toast.error(e?.message || 'Could not save');
+    } finally {
+      setPickSaving(false);
+    }
+  };
+
+  // Classes a subject is offered to (all of them when it has no class levels set)
+  const classesFor = (subject: Subject) =>
+    allClasses
+      .filter(c => subject.grades.length === 0 || subject.grades.includes(c.grade))
+      .sort((a, b) => String(b.academicYear).localeCompare(String(a.academicYear)) || a.grade - b.grade || String(a.section).localeCompare(String(b.section)));
 
   const handleDelete = async (id: string, name: string) => {
     if (!confirm(`Delete "${name}"? This cannot be undone.`)) return;
@@ -185,6 +247,14 @@ export default function SubjectsPage() {
                   {subject.description && (
                     <p className="text-xs text-muted-foreground">{subject.description}</p>
                   )}
+                  {subject.isOptional && (
+                    <div className="flex items-center justify-between gap-2 rounded-xl bg-amber-50 border border-amber-200 px-3 py-2">
+                      <span className="text-xs text-amber-900">Students choose this subject</span>
+                      <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => openPick(subject)}>
+                        <Users className="h-3.5 w-3.5 mr-1" /> Choose students
+                      </Button>
+                    </div>
+                  )}
                   {/* Grade badges */}
                   <div className="flex flex-wrap gap-1">
                     {subject.grades.length === 0 ? (
@@ -244,6 +314,22 @@ export default function SubjectsPage() {
                 />
               </div>
 
+              {/* Optional subject */}
+              <label className="flex items-start gap-3 rounded-xl border border-border p-3 cursor-pointer">
+                <Checkbox
+                  checked={form.is_optional}
+                  onCheckedChange={v => setForm(f => ({ ...f, is_optional: v === true }))}
+                  className="mt-0.5"
+                />
+                <span className="space-y-0.5">
+                  <span className="block text-sm font-medium">Students choose this subject</span>
+                  <span className="block text-xs text-muted-foreground">
+                    Tick for subjects like IRK or CRK that not every student takes. Only the students you choose
+                    will see it on their results, and it won&apos;t affect anyone else&apos;s average.
+                  </span>
+                </span>
+              </label>
+
               {/* Grade assignment */}
               <div className="space-y-2">
                 <Label>
@@ -279,6 +365,73 @@ export default function SubjectsPage() {
               <Button variant="outline" onClick={() => setDialogOpen(false)}>Cancel</Button>
               <Button onClick={handleSave} disabled={saving}>
                 {saving ? 'Saving...' : editTarget ? 'Save Changes' : 'Create Subject'}
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+
+        {/* Choose students dialog */}
+        <Dialog open={!!pickSubject} onOpenChange={o => { if (!o) setPickSubject(null); }}>
+          <DialogContent className="max-w-lg max-h-[85vh] overflow-y-auto">
+            <DialogHeader>
+              <DialogTitle>Choose students: {pickSubject?.name}</DialogTitle>
+            </DialogHeader>
+            {pickSubject && (
+              <div className="space-y-4 py-2">
+                <div className="space-y-2">
+                  <Label>Class</Label>
+                  <select
+                    className="w-full h-9 rounded-md border border-input bg-background px-3 text-sm"
+                    value={pickClassId}
+                    onChange={e => e.target.value && loadPick(pickSubject, e.target.value)}
+                  >
+                    <option value="">Select a class</option>
+                    {classesFor(pickSubject).map(c => (
+                      <option key={c.id} value={c.id}>{c.name} · {c.academicYear}</option>
+                    ))}
+                  </select>
+                </div>
+
+                {pickLoading && <p className="text-sm text-muted-foreground">Loading students...</p>}
+
+                {pickData && !pickLoading && (
+                  <div className="space-y-3">
+                    <div className="flex items-center justify-between">
+                      <p className="text-sm text-muted-foreground">
+                        {pickChosen.size} of {pickData.students.length} take {pickSubject.name}
+                      </p>
+                      <div className="flex gap-2">
+                        <Button type="button" size="sm" variant="outline" className="h-7 text-xs"
+                          onClick={() => setPickChosen(new Set(pickData.students.map(st => st.id)))}>
+                          Select all
+                        </Button>
+                        <Button type="button" size="sm" variant="outline" className="h-7 text-xs"
+                          onClick={() => setPickChosen(new Set())}>
+                          Clear
+                        </Button>
+                      </div>
+                    </div>
+                    {pickData.students.length === 0 ? (
+                      <p className="text-sm text-muted-foreground">No students in this class yet.</p>
+                    ) : (
+                      <div className="max-h-72 overflow-y-auto rounded-xl border border-border divide-y">
+                        {pickData.students.map(st => (
+                          <label key={st.id} className="flex items-center gap-3 px-3 py-2 cursor-pointer hover:bg-muted/50">
+                            <Checkbox checked={pickChosen.has(st.id)} onCheckedChange={() => togglePick(st.id)} />
+                            <span className="text-sm">{st.name}</span>
+                            <span className="text-xs text-muted-foreground ml-auto">{st.studentId}</span>
+                          </label>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
+            )}
+            <DialogFooter>
+              <Button variant="outline" onClick={() => setPickSubject(null)}>Cancel</Button>
+              <Button onClick={savePick} disabled={pickSaving || !pickData}>
+                {pickSaving ? 'Saving...' : 'Save'}
               </Button>
             </DialogFooter>
           </DialogContent>
