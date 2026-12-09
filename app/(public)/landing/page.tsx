@@ -312,7 +312,7 @@ export default function LandingPage() {
             Everything you need, in one place
           </h2>
           <p className="text-base text-white/80 leading-relaxed mb-8 max-w-2xl mx-auto">
-            Access results, fee payments, class rankings, and announcements.
+            Access results, fee payments, and announcements.
             Students, parents, and staff each have a dedicated dashboard.
           </p>
           <div className="flex flex-col sm:flex-row gap-3 justify-center">

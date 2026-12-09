@@ -184,7 +184,6 @@ export interface ResultCanvasOptions {
   className: string;
   term: string;
   academicYear: string;
-  position: string;
   rows: ResultRow[];
   attendance?: AttendanceSummary;
   nextTerm?: NextTermInfo;
@@ -329,12 +328,7 @@ export async function drawResultCanvas(opts: ResultCanvasOptions): Promise<Blob>
   y += 10;
 
   ctx.beginPath(); ctx.moveTo(marginLeft, y); ctx.lineTo(width - marginRight, y); ctx.stroke();
-  y += 20;
-
-  ctx.textAlign = 'left';
-  ctx.font = '34px serif';
-  ctx.fillText(`POSITION IN CLASS: ${opts.position}`, marginLeft, y + 30);
-  y += 60;
+  y += 40;
 
   // Table
   const withoutCa3 = <T,>(cells: T[]): T[] => (opts.hideCa3 ? cells.filter((_, i) => i !== 4) : cells);
