@@ -1,17 +1,14 @@
 /**
  * Auto-generates a teacher comment based on:
  * - Current average percentage
- * - Class position
  * - Improvement vs previous term
  */
 
 export function generateResultComment(params: {
   avgPercentage: number;
-  position: number | null;
-  totalStudents: number;
   previousAvgPercentage: number | null;
 }): string {
-  const { avgPercentage, position, totalStudents, previousAvgPercentage } = params;
+  const { avgPercentage, previousAvgPercentage } = params;
 
   // --- Performance level ---
   let levelPhrase: string;
@@ -29,21 +26,6 @@ export function generateResultComment(params: {
     levelPhrase = 'A poor performance';
   } else {
     levelPhrase = 'A very poor result';
-  }
-
-  // --- Position phrase ---
-  let positionPhrase = '';
-  if (position !== null && totalStudents > 0) {
-    const suffix = position === 1 ? 'st' : position === 2 ? 'nd' : position === 3 ? 'rd' : 'th';
-    if (position === 1) {
-      positionPhrase = `, emerging 1st out of ${totalStudents} students`;
-    } else if (position <= 3) {
-      positionPhrase = `, placing ${position}${suffix} in a class of ${totalStudents}`;
-    } else if (position <= Math.ceil(totalStudents * 0.3)) {
-      positionPhrase = `, ranking ${position}${suffix} in class`;
-    } else {
-      positionPhrase = `, ranking ${position}${suffix} out of ${totalStudents} students`;
-    }
   }
 
   // --- Improvement phrase ---
@@ -83,7 +65,7 @@ export function generateResultComment(params: {
     recommendation = ' You must work much harder. Seek help from your teachers.';
   }
 
-  return `${levelPhrase}${positionPhrase}.${improvementPhrase}${recommendation}`;
+  return `${levelPhrase}.${improvementPhrase}${recommendation}`;
 }
 
 /** Short comment for the Headmaster / Principal box, from the student's average percentage. */

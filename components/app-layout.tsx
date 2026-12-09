@@ -257,7 +257,6 @@ const getNavigationItems = (role: UserRole, cashier = false): NavItem[] => {
       ...baseItems,
       { title: 'Attendance', href: '/attendance', icon: 'Calendar' },
       { title: 'Upload Results', href: '/dashboard/results/upload', icon: 'Upload' },
-      { title: 'Class Rankings', href: '/dashboard/rankings', icon: 'Trophy' },
       { title: 'Announcements', href: '/announcements', icon: 'MessageSquare' },
       { title: 'Settings', href: '/settings', icon: 'Settings' },
     ],

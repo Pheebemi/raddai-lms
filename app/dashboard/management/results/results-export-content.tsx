@@ -11,7 +11,7 @@ import { Badge } from '@/components/ui/badge';
 import { Separator } from '@/components/ui/separator';
 import { Download, FileText, Filter, Search } from 'lucide-react';
 import { toast } from 'sonner';
-import { fetchClasses, fetchSubjects, fetchAcademicYears, resultsApi, rankingsApi, attendanceApi, feesApi, reportApi } from '@/lib/api';
+import { fetchClasses, fetchSubjects, fetchAcademicYears, resultsApi, attendanceApi, feesApi, reportApi } from '@/lib/api';
 import { isEarlyYearsGrade } from '@/lib/score-scheme';
 import { drawResultCanvas, loadSignatureImages, Signatories, SignatureImages } from '@/lib/result-canvas';
 import { generateResultComment, generateHeadComment } from '@/lib/result-comment';
@@ -287,18 +287,6 @@ export function ResultsExportContent() {
     setIsBatchDownloading(true);
     setBatchProgress(0);
 
-    // Fetch rankings so position is accurate per student
-    let rankings: any[] = [];
-    try {
-      const rankData = await rankingsApi.getClassRankings(selectedClass, selectedTerm, selectedAcademicYear);
-      rankings = rankData.rankings || [];
-      console.log('Rankings fetched:', rankings.length, 'Sample student_id:', rankings[0]?.student_id);
-      console.log('Student IDs in results:', studentIds.slice(0, 3));
-    } catch (e) {
-      console.error('Rankings fetch failed:', e);
-      toast.error('Could not fetch rankings — positions will show N/A');
-    }
-
     // Attendance for the whole class in one request, so each report card shows its days present
     let attendanceByStudent: Awaited<ReturnType<typeof attendanceApi.getSummary>> = {};
     try {
@@ -348,13 +336,6 @@ export function ResultsExportContent() {
         const studentResults = byStudent[studentId];
         const studentName = studentResults[0]?.studentName || 'Unknown';
 
-        // Find position — match by student DB ID from rankings
-        const ranking = rankings.find((r: any) => String(r.student_id) === String(studentId));
-        const pos = ranking?.position;
-        const positionLabel = pos
-          ? `${pos}${pos === 1 ? 'st' : pos === 2 ? 'nd' : pos === 3 ? 'rd' : 'th'}`
-          : 'N/A';
-
         // Calculate current average
         const currentAvg = studentResults.length > 0
           ? Math.round(studentResults.reduce((s, r) => s + r.percentage, 0) / studentResults.length)
@@ -378,8 +359,6 @@ export function ResultsExportContent() {
 
         const autoComment = generateResultComment({
           avgPercentage: currentAvg,
-          position: pos ?? null,
-          totalStudents: rankings.length,
           previousAvgPercentage: previousAvg,
         });
 
@@ -389,7 +368,6 @@ export function ResultsExportContent() {
           className,
           term: selectedTerm,
           academicYear: yearLabel,
-          position: positionLabel,
           autoComment,
           hideCa3: studentResults.length > 0 && studentResults.every(r => isEarlyYearsGrade(r.classGrade)),
           headComment: generateHeadComment(currentAvg),

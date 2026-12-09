@@ -16,12 +16,12 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
-import { FileText, TrendingUp, Calendar, Download, Filter, Trophy, Lock, Users } from 'lucide-react';
-import { resultsApi, announcementsApi, usersApi, rankingsApi, classesApi, fetchAcademicYears, attendanceApi, feesApi, reportApi, handleApiError } from '@/lib/api';
+import { FileText, TrendingUp, Calendar, Download, Filter, Lock, Users } from 'lucide-react';
+import { resultsApi, announcementsApi, usersApi, classesApi, fetchAcademicYears, attendanceApi, feesApi, reportApi, handleApiError } from '@/lib/api';
 import { isEarlyYearsGrade } from '@/lib/score-scheme';
 import { drawNextTermSection, drawSignatureSection, loadSignatureImages, NextTermInfo, Signatories, SignatureImages } from '@/lib/result-canvas';
 import { generateResultComment, generateHeadComment } from '@/lib/result-comment';
-import { Result, Student, ClassRanking, StudentRanking } from '@/types';
+import { Result, Student } from '@/types';
 import { toast } from 'sonner';
 
 export function ResultsContent() {
@@ -32,8 +32,6 @@ export function ResultsContent() {
   const [selectedTerm, setSelectedTerm] = useState<string>('all');
   const [selectedYear, setSelectedYear] = useState<string>('');
   const [isDownloading, setIsDownloading] = useState<string | null>(null);
-  const [classRankings, setClassRankings] = useState<ClassRanking | null>(null);
-  const [showRankings, setShowRankings] = useState(false);
   const [isExporting, setIsExporting] = useState(false);
   const [visibleTerms, setVisibleTerms] = useState<Set<string>>(new Set(['first', 'second', 'third']));
   const [anyTermVisible, setAnyTermVisible] = useState<boolean | null>(null);
@@ -112,44 +110,6 @@ export function ResultsContent() {
     setFilteredResults(filtered);
   }, [results, selectedTerm, selectedYear, visibleTerms, user, selectedChildId]);
 
-  // Load class rankings when term/year/child changes
-  useEffect(() => {
-    const loadRankings = async () => {
-      // For parents use selected child's class, for students use their own class
-      const classId = user?.role === 'parent'
-        ? parentChildren.find((c: any) => c.id === selectedChildId)?.classId
-        : user?.profile?.current_class_id
-          ? String(user.profile.current_class_id)
-          : null;
-
-      if (!classId || selectedTerm === 'all' || !selectedYear) {
-        setClassRankings(null);
-        return;
-      }
-
-      try {
-        const rankings = await rankingsApi.getClassRankings(classId, selectedTerm, selectedYear);
-        setClassRankings(rankings);
-      } catch {
-        setClassRankings(null);
-      }
-    };
-
-    loadRankings();
-  }, [selectedTerm, selectedYear, user?.profile?.current_class_id, selectedChildId, parentChildren]);
-
-  // Get student's ranking position (match by Student profile ID)
-  const getStudentRanking = (): StudentRanking | null => {
-    if (!classRankings) return null;
-    const lookupId = user?.role === 'parent' ? selectedChildId : user?.profile?.id;
-    if (!lookupId) return null;
-    return (
-      classRankings.rankings.find(
-        (ranking: StudentRanking) => String(ranking.student_id) === String(lookupId)
-      ) || null
-    );
-  };
-
   // Group results by term
   const resultsByTerm = filteredResults.reduce((acc, result) => {
     if (!acc[result.term]) {
@@ -225,9 +185,8 @@ export function ResultsContent() {
 
     setIsDownloading(term);
     try {
-      // Fetch student's class information and position
+      // Fetch student's class information
       let studentClass = 'Not Available';
-      let studentPosition = 'N/A';
       let reportClassId: string | null = null;
 
       try {
@@ -239,7 +198,6 @@ export function ResultsContent() {
           studentClass = user.profile.current_class;
         }
 
-        // Get student position from rankings API for the specific term and year
         const academicYearId = termResults[0]?.academicYearId?.toString();
 
         // Resolve class ID from the result's class information
@@ -263,45 +221,18 @@ export function ResultsContent() {
 
             if (matchingClass) {
               classId = matchingClass.id.toString();
-              console.log('Resolved class for rankings (fallback):', matchingClass);
+              console.log('Resolved class (fallback):', matchingClass);
             } else {
-              console.warn('Could not resolve class from classes API for rankings.');
+              console.warn('Could not resolve class from classes API.');
             }
           } catch (e) {
-            console.warn('Failed to load classes for rankings:', e);
+            console.warn('Failed to load classes:', e);
           }
         }
 
         reportClassId = classId;
-        if (academicYearId && classId) {
-          try {
-            const termRankings = await rankingsApi.getClassRankings(
-              classId,
-              term,
-              academicYearId
-            );
-
-            // For parents use selected child's ID; for students use own profile ID
-            const rankingStudentId = user?.role === 'parent' ? selectedChildId : user.profile?.id;
-            const studentRanking = termRankings.rankings.find(
-              (r: StudentRanking) => String(r.student_id) === String(rankingStudentId)
-            );
-            if (studentRanking) {
-              const position = studentRanking.position;
-              studentPosition = `${position}${position === 1 ? 'st' : position === 2 ? 'nd' : position === 3 ? 'rd' : 'th'}`;
-            } else {
-              studentPosition = 'N/A';
-            }
-          } catch (rankingError) {
-            console.log('Could not load rankings for PNG:', rankingError);
-            studentPosition = 'N/A';
-          }
-        } else {
-          studentPosition = 'N/A';
-        }
       } catch (error) {
-        console.log('Could not fetch student position data:', error);
-        studentPosition = 'N/A';
+        console.log('Could not fetch student class data:', error);
       }
       // Calculate previous term average for improvement comparison
       const termOrder = ['first', 'second', 'third'] as const;
@@ -379,13 +310,8 @@ export function ResultsContent() {
       const currentAvg = termResults.length > 0
         ? Math.round(termResults.reduce((s, r) => s + r.percentage, 0) / termResults.length)
         : 0;
-      const rankingForComment = classRankings?.rankings?.find(
-        (r: any) => String(r.student_id) === String(user?.role === 'parent' ? selectedChildId : user?.profile?.id)
-      );
       const autoComment = generateResultComment({
         avgPercentage: currentAvg,
-        position: rankingForComment?.position ?? null,
-        totalStudents: classRankings?.total_students ?? 0,
         previousAvgPercentage,
       });
 
@@ -500,11 +426,7 @@ export function ResultsContent() {
       ctx.stroke();
       y += 20;
 
-      // --- Position info ---
-      ctx.textAlign = 'left';
-      ctx.font = '34px serif';
-      ctx.fillText(`POSITION IN CLASS: ${studentPosition}`, marginLeft, y + 30);
-      y += 60;
+      y += 20;
 
       // === RESULTS TABLE (bordered cells like the PDF) ===
       // Pre-Nursery to Nursery 2 have no 3rd CA, so the column is left out of their report card.
@@ -846,61 +768,6 @@ export function ResultsContent() {
           </div>
         </CardContent>
       </Card>
-
-      {/* Class Rankings */}
-      {showRankings && classRankings && (
-        <Card>
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2">
-              <Trophy className="h-5 w-5" />
-              Class Rankings - {classRankings.class_info.term.charAt(0).toUpperCase() + classRankings.class_info.term.slice(1)} Term
-            </CardTitle>
-            <CardDescription>
-              Your position: {getStudentRanking()?.position || 'N/A'} out of {classRankings.total_students} students
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <div className="space-y-4">
-              {classRankings.rankings.slice(0, 10).map((ranking: StudentRanking, index: number) => (
-                <div
-                  key={ranking.student_id}
-                  className={`flex items-center justify-between p-3 rounded-lg border ${
-                    ranking.student_id === user?.id
-                      ? 'bg-blue-50 border-blue-200'
-                      : 'bg-gray-50 border-gray-200'
-                  }`}
-                >
-                  <div className="flex items-center gap-3">
-                    <div className={`w-8 h-8 rounded-full flex items-center justify-center text-sm font-bold ${
-                      ranking.position === 1 ? 'bg-yellow-500 text-white' :
-                      ranking.position === 2 ? 'bg-gray-400 text-white' :
-                      ranking.position === 3 ? 'bg-orange-500 text-white' :
-                      'bg-gray-200 text-gray-700'
-                    }`}>
-                      {ranking.position}
-                    </div>
-                    <div>
-                      <p className="font-medium">{ranking.student_name}</p>
-                      <p className="text-sm text-muted-foreground">
-                        {ranking.subjects.length} subjects • {ranking.average_percentage.toFixed(1)}%
-                      </p>
-                    </div>
-                  </div>
-                  <div className="text-right">
-                    <p className="font-bold">{ranking.total_marks}/{ranking.total_max_marks}</p>
-                    <p className="text-sm text-muted-foreground">Total Marks</p>
-                  </div>
-                </div>
-              ))}
-              {classRankings.rankings.length > 10 && (
-                <p className="text-center text-sm text-muted-foreground">
-                  And {classRankings.rankings.length - 10} more students...
-                </p>
-              )}
-            </div>
-          </CardContent>
-        </Card>
-      )}
 
       {/* Results by Term */}
       <div className="space-y-6">

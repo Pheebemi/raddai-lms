@@ -28,8 +28,8 @@ import {
   GraduationCap,
   Trophy
 } from 'lucide-react';
-import { usersApi, resultsApi, rankingsApi, announcementsApi, handleApiError } from '@/lib/api';
-import { Student, Result, Staff, ClassRanking, StudentRanking, Announcement } from '@/types';
+import { usersApi, resultsApi, announcementsApi, handleApiError } from '@/lib/api';
+import { Student, Result, Staff, Announcement } from '@/types';
 import { toast } from 'sonner';
 import { useState, useEffect } from 'react';
 
@@ -38,7 +38,6 @@ function useStaffDashboardData() {
   const [students, setStudents] = useState<Student[]>([]);
   const [staffProfile, setStaffProfile] = useState<Staff | null>(null);
   const [results, setResults] = useState<Result[]>([]);
-  const [classRankings, setClassRankings] = useState<ClassRanking[]>([]);
   const [announcements, setAnnouncements] = useState<Announcement[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -69,34 +68,6 @@ function useStaffDashboardData() {
         setStudents(studentsData);
         setResults(resultsData);
         setAnnouncements(announcementsData);
-
-        // Load rankings for staff's assigned class only (by class ID and academic year)
-        if (staffData.length > 0) {
-          const currentStaff = staffData.find((s: Staff) => s.user.id === user.id);
-          if (currentStaff?.assignedClassId && currentStaff?.assignedClassAcademicYearId) {
-            try {
-              const rankings = await rankingsApi.getClassRankings(
-                currentStaff.assignedClassId,
-                'first',
-                currentStaff.assignedClassAcademicYearId
-              );
-              setClassRankings([{
-                ...rankings,
-                class_info: {
-                  ...rankings.class_info,
-                  class_name: currentStaff.assignedClasses?.[0] || rankings.class_info?.class_name || 'Class'
-                }
-              }]);
-            } catch (rankingError) {
-              console.error('Failed to load rankings for staff dashboard:', rankingError);
-              setClassRankings([]);
-            }
-          } else {
-            setClassRankings([]);
-          }
-        } else {
-          setClassRankings([]);
-        }
       } catch (err) {
         setError(handleApiError(err));
       } finally {
@@ -111,7 +82,6 @@ function useStaffDashboardData() {
     students,
     staffProfile,
     results,
-    classRankings,
     announcements,
     isLoading,
     error,
@@ -120,7 +90,7 @@ function useStaffDashboardData() {
 
 export function StaffDashboard() {
   const { user } = useAuth();
-  const { students, staffProfile, results, classRankings, announcements, isLoading, error } = useStaffDashboardData();
+  const { students, staffProfile, results, announcements, isLoading, error } = useStaffDashboardData();
 
   // Filter students for this staff member (only students in their assigned class, by class ID)
   const assignedStudents = useMemo(() => {
@@ -233,9 +203,6 @@ export function StaffDashboard() {
         <div className="flex gap-2">
           <Button asChild>
             <a href="/dashboard/results/upload"><Upload className="mr-2 h-4 w-4" />Upload Results</a>
-          </Button>
-          <Button asChild variant="outline">
-            <a href="/dashboard/rankings"><Trophy className="mr-2 h-4 w-4" />Rankings</a>
           </Button>
           <Button asChild variant="outline">
             <a href="/attendance"><Calendar className="mr-2 h-4 w-4" />Attendance</a>
@@ -496,73 +463,6 @@ export function StaffDashboard() {
         </CardContent>
       </Card>
 
-      {/* Class Rankings */}
-      {classRankings.length > 0 && classRankings.some(ranking => ranking.rankings.length > 0) && (
-        <Card>
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2">
-              <Trophy className="h-5 w-5" />
-              Class Rankings
-            </CardTitle>
-            <CardDescription>
-              Student performance rankings in your classes
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <div className="space-y-6">
-              {classRankings.map((ranking, index) => (
-                <div key={index}>
-                  <h3 className="text-lg font-semibold mb-4">
-                    {'Class'} - {ranking.class_info.term.charAt(0).toUpperCase() + ranking.class_info.term.slice(1)} Term {ranking.class_info.academic_year}
-                  </h3>
-                  <div className="space-y-3">
-                  {ranking.rankings?.slice(0, 10).map((student, studentIndex) => (
-                    <div
-                      key={student.student_id}
-                      className="flex items-center justify-between p-3 rounded-lg border bg-card"
-                    >
-                      <div className="flex items-center gap-3">
-                        <div className={`w-8 h-8 rounded-full flex items-center justify-center text-sm font-bold ${
-                          student.position === 1 ? 'bg-yellow-500 text-white' :
-                          student.position === 2 ? 'bg-gray-400 text-white' :
-                          student.position === 3 ? 'bg-orange-500 text-white' :
-                          'bg-gray-200 text-gray-700'
-                        }`}>
-                          {student.position}
-                        </div>
-                        <div>
-                          <p className="font-medium text-sm">{student.student_name}</p>
-                          <p className="text-xs text-muted-foreground">
-                            {student.subjects?.length || 0} subjects • {student.average_percentage?.toFixed(1) || '0.0'}%
-                          </p>
-                        </div>
-                      </div>
-                      <div className="text-right">
-                        <p className="font-bold">{student.total_marks || 0}/{student.total_max_marks || 0}</p>
-                        <p className="text-xs text-muted-foreground">Total Marks</p>
-                      </div>
-                    </div>
-                  ))}
-                  {(ranking.rankings?.length || 0) > 10 && (
-                    <p className="text-center text-sm text-muted-foreground">
-                      And {(ranking.rankings?.length || 0) - 10} more students...
-                    </p>
-                  )}
-                  {(ranking.rankings?.length || 0) === 0 && (
-                    <div className="text-center py-8 text-muted-foreground">
-                      <Trophy className="h-12 w-12 mx-auto mb-4 opacity-50" />
-                      <p>No rankings available</p>
-                      <p className="text-sm">Add student results to see class rankings</p>
-                    </div>
-                  )}
-                </div>
-                </div>
-              ))}
-            </div>
-          </CardContent>
-        </Card>
-      )}
-
       {/* Recent Announcements */}
       {announcements.length > 0 && (
         <Card>
@@ -621,9 +521,6 @@ export function StaffDashboard() {
           <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
             <Button asChild variant="outline" className="h-20 flex-col gap-2">
               <a href="/dashboard/results/upload"><Upload className="h-6 w-6" />Upload Results</a>
-            </Button>
-            <Button asChild variant="outline" className="h-20 flex-col gap-2">
-              <a href="/dashboard/rankings"><Trophy className="h-6 w-6" />Class Rankings</a>
             </Button>
             <Button asChild variant="outline" className="h-20 flex-col gap-2">
               <a href="/attendance"><Calendar className="h-6 w-6" />Mark Attendance</a>
