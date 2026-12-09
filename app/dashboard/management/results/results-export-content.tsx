@@ -24,6 +24,7 @@ interface ResultExportData {
   subjectName: string;
   term: string;
   academicYear: string;
+  academicYearId: string;
   ca1_score: number;
   ca2_score: number;
   ca3_score: number;
@@ -100,6 +101,9 @@ export function ResultsExportContent() {
 
   // Load results when filters change
   useEffect(() => {
+    // Picking the class, year and term one after another sends several requests. A slow, earlier one
+    // (class only, so every term) must never overwrite the answer for the latest filters.
+    let cancelled = false;
     const loadResults = async () => {
       // Only load if at least one filter is set
       const hasFilters = selectedClass || selectedSubject || selectedAcademicYear || selectedTerm;
@@ -147,6 +151,7 @@ export function ResultsExportContent() {
           subjectName: result.subject_name || 'Unknown Subject',
           term: result.term,
           academicYear: result.academicYear || 'Unknown Year',
+          academicYearId: String(result.academicYearId ?? ''),
           ca1_score: result.ca1_score,
           ca2_score: result.ca2_score,
           ca3_score: result.ca3_score,
@@ -177,17 +182,20 @@ export function ResultsExportContent() {
           return termOrder[a.term as keyof typeof termOrder] - termOrder[b.term as keyof typeof termOrder];
         });
 
+        if (cancelled) return;
         setResults(exportData);
       } catch (error) {
+        if (cancelled) return;
         console.error('Failed to load results:', error);
         toast.error('Failed to load results');
         setResults([]);
       } finally {
-        setIsLoading(false);
+        if (!cancelled) setIsLoading(false);
       }
     };
 
     loadResults();
+    return () => { cancelled = true; };
   }, [selectedClass, selectedSubject, selectedAcademicYear, selectedTerm]);
 
   const handleExport = async () => {
@@ -271,9 +279,9 @@ export function ResultsExportContent() {
       return;
     }
 
-    // Group results by student
+    // Group results by student. Only this term, session and class go on the cards, whatever is loaded.
     const byStudent: Record<string, ResultExportData[]> = {};
-    results.forEach(r => {
+    results.filter(r => r.term === selectedTerm && r.academicYearId === selectedAcademicYear).forEach(r => {
       if (!byStudent[r.studentId]) byStudent[r.studentId] = [];
       byStudent[r.studentId].push(r);
     });
