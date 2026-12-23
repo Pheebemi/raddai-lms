@@ -51,106 +51,73 @@ interface SidebarContentProps {
 const SidebarContent: React.FC<SidebarContentProps> = ({ navigationItems, user, setSidebarOpen }) => {
   const pathname = usePathname();
 
+  // Only the closest match lights up, so /dashboard/results doesn't also highlight Dashboard.
+  const links = navigationItems.flatMap(item => item.children ?? [item]);
+  const activeHref = links
+    .map(link => link.href)
+    .filter(href => pathname === href || pathname.startsWith(href + '/'))
+    .sort((a, b) => b.length - a.length)[0];
+
+  const renderLink = (item: NavItem) => {
+    const Icon = iconMap[item.icon as keyof typeof iconMap];
+    const isActive = item.href === activeHref;
+    return (
+      <Link
+        key={item.href}
+        href={item.href}
+        aria-current={isActive ? 'page' : undefined}
+        className={cn(
+          'flex min-h-10 items-center gap-3 rounded-xl px-3 py-2 text-[15px] font-medium transition-colors',
+          isActive
+            ? 'bg-sidebar-accent text-sidebar-foreground'
+            : 'text-sidebar-foreground/75 hover:bg-sidebar-foreground/8 hover:text-sidebar-foreground'
+        )}
+        onClick={() => setSidebarOpen(false)}
+      >
+        <Icon className={cn('size-[18px] shrink-0', isActive && 'text-sidebar-primary')} />
+        {item.title}
+        {item.badge && (
+          <Badge variant="secondary" className="ml-auto">
+            {item.badge}
+          </Badge>
+        )}
+      </Link>
+    );
+  };
+
   return (
-    <div className="flex h-full flex-col">
-      {/* Logo */}
-      <div className="flex h-14 items-center border-b px-4">
-        <Link href="/dashboard" className="flex items-center gap-2 font-semibold">
-          <div className="w-8 h-8 shrink-0">
-            <Image
-              src="/logo.png"
-              alt="Laazeere Academy"
-              width={32}
-              height={32}
-              className="object-contain w-full h-full"
-            />
-          </div>
-          <span className="truncate">Laazeere Academy</span>
-        </Link>
-      </div>
+    <div className="flex h-full flex-col bg-sidebar text-sidebar-foreground">
+      <Link href="/dashboard" className="flex h-20 shrink-0 items-center gap-3 px-5">
+        <Image src="/logo.png" alt="" width={36} height={44} className="h-11 w-auto" />
+        <span className="font-display text-lg leading-tight font-bold">Laazeere Academy</span>
+      </Link>
 
-      {/* Navigation */}
-      <nav className="flex-1 space-y-1 p-4">
-        {navigationItems.map((item) => {
-          const Icon = iconMap[item.icon as keyof typeof iconMap];
-          const isActive = pathname === item.href || pathname.startsWith(item.href + '/');
-
-          if (item.children) {
-            return (
-              <div key={item.href} className="space-y-1">
-                <div className="flex items-center gap-2 px-3 py-2 text-sm font-medium text-muted-foreground">
-                  <Icon className="h-4 w-4" />
-                  {item.title}
-                </div>
-                <div className="ml-6 space-y-1">
-                  {item.children.map((child) => {
-                    const ChildIcon = iconMap[child.icon as keyof typeof iconMap];
-                    const isChildActive = pathname === child.href;
-
-                    return (
-                      <Link
-                        key={child.href}
-                        href={child.href}
-                        className={cn(
-                          'flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium transition-colors hover:bg-accent',
-                          isChildActive ? 'bg-primary/10 text-primary' : 'text-muted-foreground'
-                        )}
-                        onClick={() => setSidebarOpen(false)}
-                      >
-                        <ChildIcon className="h-4 w-4" />
-                        {child.title}
-                        {child.badge && (
-                          <Badge variant="secondary" className="ml-auto">
-                            {child.badge}
-                          </Badge>
-                        )}
-                      </Link>
-                    );
-                  })}
-                </div>
-              </div>
-            );
-          }
-
+      <nav className="flex-1 space-y-0.5 overflow-y-auto px-3 pb-4 [scrollbar-color:var(--sidebar-border)_transparent] [scrollbar-width:thin]">
+        {navigationItems.map(item => {
+          const heading = item.children ? item.title : item.section;
           return (
-            <Link
-              key={item.href}
-              href={item.href}
-              className={cn(
-                'flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium transition-colors hover:bg-accent',
-                isActive ? 'bg-primary/10 text-primary' : 'text-muted-foreground'
+            <div key={item.href} className="space-y-0.5">
+              {heading && (
+                <p className="px-3 pt-5 pb-1 text-sm text-sidebar-foreground/60">{heading}</p>
               )}
-              onClick={() => setSidebarOpen(false)}
-            >
-              <Icon className="h-4 w-4" />
-              {item.title}
-              {item.badge && (
-                <Badge variant="secondary" className="ml-auto">
-                  {item.badge}
-                </Badge>
-              )}
-            </Link>
+              {item.children ? item.children.map(renderLink) : renderLink(item)}
+            </div>
           );
         })}
       </nav>
 
-      {/* User info at bottom */}
-      <div className="border-t p-4">
-        <div className="flex items-center gap-3">
-          <Avatar className="h-8 w-8">
-            <AvatarImage src={user.avatar} alt={user.firstName} />
-            <AvatarFallback>
-              {user.firstName[0]}{user.lastName[0]}
-            </AvatarFallback>
-          </Avatar>
-          <div className="flex-1 min-w-0">
-            <p className="text-sm font-medium truncate">
-              {user.firstName} {user.lastName}
-            </p>
-            <p className="text-xs text-muted-foreground capitalize">
-              {user.role}
-            </p>
-          </div>
+      <div className="flex shrink-0 items-center gap-3 border-t border-sidebar-border px-5 py-4">
+        <Avatar className="size-9">
+          <AvatarImage src={user.avatar} alt={user.firstName} />
+          <AvatarFallback className="bg-sidebar-primary text-sm font-semibold text-sidebar-primary-foreground">
+            {user.firstName[0]}{user.lastName[0]}
+          </AvatarFallback>
+        </Avatar>
+        <div className="min-w-0 flex-1">
+          <p className="truncate text-sm font-semibold">
+            {user.firstName} {user.lastName}
+          </p>
+          <p className="text-sm text-sidebar-foreground/70 capitalize">{user.role}</p>
         </div>
       </div>
     </div>
@@ -195,62 +162,18 @@ const getNavigationItems = (role: UserRole, cashier = false): NavItem[] => {
     ],
     management: [
       ...baseItems,
-      {
-        title: 'Academic Years',
-        href: '/management/academic-years',
-        icon: 'Calendar',
-      },
-      {
-        title: 'Classes',
-        href: '/management/classes',
-        icon: 'BookOpen',
-      },
-      {
-        title: 'Subjects',
-        href: '/management/subjects',
-        icon: 'FileText',
-      },
-      {
-        title: 'Admissions',
-        href: '/management/admissions',
-        icon: 'ClipboardList',
-      },
-      {
-        title: 'Students',
-        href: '/management/students',
-        icon: 'GraduationCap',
-      },
-      {
-        title: 'Staff',
-        href: '/management/staff',
-        icon: 'Users',
-      },
-      {
-        title: 'Staff Salaries',
-        href: '/dashboard/management/salary',
-        icon: 'NairaSign',
-      },
-      {
-        title: 'Parents',
-        href: '/management/parents',
-        icon: 'Heart',
-      },
-      {
-        title: 'Finance',
-        href: '/management/finance',
-        icon: 'NairaSign',
-      },
-      {
-        title: 'Results Export',
-        href: '/dashboard/management/results',
-        icon: 'Download',
-      },
-      {
-        title: 'Results Visibility',
-        href: '/management/results-visibility',
-        icon: 'Eye',
-      },
-      { title: 'Announcements', href: '/announcements', icon: 'MessageSquare' },
+      { title: 'Students', href: '/management/students', icon: 'GraduationCap', section: 'People' },
+      { title: 'Parents', href: '/management/parents', icon: 'Heart' },
+      { title: 'Staff', href: '/management/staff', icon: 'Users' },
+      { title: 'Admissions', href: '/management/admissions', icon: 'ClipboardList' },
+      { title: 'Finance', href: '/management/finance', icon: 'NairaSign', section: 'Money' },
+      { title: 'Staff Salaries', href: '/dashboard/management/salary', icon: 'CreditCard' },
+      { title: 'Results Export', href: '/dashboard/management/results', icon: 'Download', section: 'Results' },
+      { title: 'Results Visibility', href: '/management/results-visibility', icon: 'Eye' },
+      { title: 'Academic Years', href: '/management/academic-years', icon: 'Calendar', section: 'School setup' },
+      { title: 'Classes', href: '/management/classes', icon: 'BookOpen' },
+      { title: 'Subjects', href: '/management/subjects', icon: 'FileText' },
+      { title: 'Announcements', href: '/announcements', icon: 'MessageSquare', section: 'General' },
       { title: 'Settings', href: '/settings', icon: 'Settings' },
     ],
     staff: [
@@ -323,9 +246,9 @@ export default function AppLayout({ children }: AppLayoutProps) {
   };
 
   return (
-    <div className="h-screen flex overflow-hidden">
+    <div className="portal flex h-dvh overflow-hidden">
       {/* Desktop Sidebar */}
-      <div className="hidden md:flex md:w-64 md:flex-col md:fixed md:inset-y-0 bg-card border-r">
+      <div className="hidden md:flex md:w-64 md:flex-col md:fixed md:inset-y-0">
         <SidebarContent
           navigationItems={navigationItems}
           user={user}
@@ -335,7 +258,7 @@ export default function AppLayout({ children }: AppLayoutProps) {
 
       {/* Mobile Sidebar */}
       <Sheet open={sidebarOpen} onOpenChange={setSidebarOpen}>
-        <SheetContent side="left" className="w-64 p-0">
+        <SheetContent side="left" className="w-72 border-0 p-0 text-white">
           <SidebarContent
             navigationItems={navigationItems}
             user={user}
@@ -347,18 +270,20 @@ export default function AppLayout({ children }: AppLayoutProps) {
       {/* Main Content */}
       <div className="flex flex-1 flex-col min-w-0 md:ml-64">
         {/* Header */}
-        <header className="flex h-14 items-center gap-4 border-b bg-background px-4 lg:px-6">
-          <Button variant="outline" size="icon" className="md:hidden" onClick={() => setSidebarOpen(true)}>
-            <Menu className="h-5 w-5" />
+        <header className="flex h-16 shrink-0 items-center gap-3 border-b bg-card px-4 lg:px-8">
+          <Button variant="ghost" size="icon" className="-ml-2 size-11 md:hidden" onClick={() => setSidebarOpen(true)}>
+            <Menu className="size-6" />
+            <span className="sr-only">Open menu</span>
           </Button>
 
-          <div className="flex-1" />
+          <p className="flex-1 truncate font-display text-lg font-bold md:invisible">Laazeere Academy</p>
 
           {/* Header Actions */}
           <div className="flex items-center gap-2">
             <Button
               variant="ghost"
               size="icon"
+              className="relative size-10 rounded-full"
               onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
             >
               <Sun className="h-5 w-5 rotate-0 scale-100 transition-all dark:-rotate-90 dark:scale-0" />
@@ -366,19 +291,20 @@ export default function AppLayout({ children }: AppLayoutProps) {
               <span className="sr-only">Toggle theme</span>
             </Button>
 
-            <Button variant="ghost" size="icon" className="relative">
+            <Button variant="ghost" size="icon" className="relative size-10 rounded-full">
               <Bell className="h-5 w-5" />
-              <span className="absolute -top-1 -right-1 h-2 w-2 bg-red-500 rounded-full"></span>
+              <span className="absolute top-2 right-2 size-2 rounded-full bg-destructive ring-2 ring-card"></span>
+              <span className="sr-only">Notifications</span>
             </Button>
 
             <Separator orientation="vertical" className="h-6" />
 
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <Button variant="ghost" className="relative h-8 w-8 rounded-full">
-                  <Avatar className="h-8 w-8">
+                <Button variant="ghost" className="relative size-10 rounded-full p-0" aria-label="Your account">
+                  <Avatar className="size-9">
                     <AvatarImage src={user.avatar} alt={user.firstName} />
-                    <AvatarFallback>
+                    <AvatarFallback className="bg-secondary text-sm font-semibold text-secondary-foreground">
                       {user.firstName[0]}{user.lastName[0]}
                     </AvatarFallback>
                   </Avatar>
@@ -423,7 +349,7 @@ export default function AppLayout({ children }: AppLayoutProps) {
         </header>
 
         {/* Page Content */}
-        <main className="flex-1 overflow-y-auto overflow-x-hidden p-4 lg:p-6">
+        <main className="flex-1 overflow-y-auto overflow-x-hidden p-4 lg:p-8">
           {children}
         </main>
       </div>

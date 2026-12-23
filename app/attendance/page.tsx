@@ -18,7 +18,7 @@ import { cn } from '@/lib/utils';
 type AttendanceStatus = 'present' | 'absent' | 'late' | 'excused';
 
 const STATUS_OPTIONS: { value: AttendanceStatus; label: string; color: string }[] = [
-  { value: 'present', label: 'Present', color: 'bg-primary/10 text-primary border-primary/30' },
+  { value: 'present', label: 'Present', color: 'bg-success/10 text-success border-success/30' },
   { value: 'absent', label: 'Absent', color: 'bg-destructive/10 text-destructive border-destructive/30' },
   { value: 'late', label: 'Late', color: 'bg-amber-100 text-amber-700 border-amber-300 dark:bg-amber-900/20 dark:text-amber-400' },
   { value: 'excused', label: 'Excused', color: 'bg-muted text-muted-foreground border-border' },
@@ -465,7 +465,7 @@ export default function AttendancePage() {
                             </div>
                           </div>
                           <div className="text-right">
-                            <p className={`text-lg font-bold ${percentage >= 75 ? 'text-primary' : percentage >= 50 ? 'text-amber-600' : 'text-destructive'}`}>
+                            <p className={`text-lg font-bold ${percentage >= 75 ? 'text-success' : percentage >= 50 ? 'text-amber-600' : 'text-destructive'}`}>
                               {percentage}%
                             </p>
                             <p className="text-xs text-muted-foreground">attendance</p>
@@ -474,7 +474,7 @@ export default function AttendancePage() {
                         <Progress value={percentage} className="h-1.5" />
                         <div className="grid grid-cols-4 gap-2 text-center text-xs">
                           <div className="bg-primary/10 rounded-lg p-1.5">
-                            <p className="font-bold text-primary">{present}</p>
+                            <p className="font-bold text-success">{present}</p>
                             <p className="text-muted-foreground">Present</p>
                           </div>
                           <div className="bg-destructive/10 rounded-lg p-1.5">

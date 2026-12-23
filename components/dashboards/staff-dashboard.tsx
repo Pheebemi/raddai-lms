@@ -2,32 +2,15 @@
 
 import { useMemo } from 'react';
 import { useAuth } from '@/contexts/auth-context';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Progress } from '@/components/ui/progress';
-import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
-import { Skeleton } from '@/components/ui/skeleton';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { Users, Upload, TrendingUp, Calendar, Settings } from 'lucide-react';
 import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '@/components/ui/table';
-import {
-  Users,
-  BookOpen,
-  Upload,
-  TrendingUp,
-  Clock,
-  Calendar,
-  AlertTriangle,
-  GraduationCap,
-  Trophy
-} from 'lucide-react';
+  DashboardError, DashboardHeader, DashboardLoading, EmptyNote, NoticeList, Panel, PersonRow, ShortcutIcon, Shortcuts, onWine, shortcut,
+} from './parts';
 import { usersApi, resultsApi, announcementsApi, handleApiError } from '@/lib/api';
 import { Student, Result, Staff, Announcement } from '@/types';
 import { toast } from 'sonner';
@@ -141,293 +124,128 @@ export function StaffDashboard() {
 
   if (!user) return null;
 
-  if (isLoading) {
-    return (
-      <div className="space-y-6">
-        <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
-          <div>
-            <Skeleton className="h-9 w-64" />
-            <Skeleton className="h-4 w-96 mt-2" />
-          </div>
-          <div className="flex gap-2">
-            <Skeleton className="h-10 w-32" />
-            <Skeleton className="h-10 w-24" />
-          </div>
-        </div>
-        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
-          {[...Array(4)].map((_, i) => (
-            <Card key={i}>
-              <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                <Skeleton className="h-4 w-24" />
-                <Skeleton className="h-4 w-4" />
-              </CardHeader>
-              <CardContent>
-                <Skeleton className="h-8 w-16 mb-2" />
-                <Skeleton className="h-3 w-20" />
-              </CardContent>
-            </Card>
-          ))}
-        </div>
-      </div>
-    );
-  }
+  if (isLoading) return <DashboardLoading />;
+  if (error) return <DashboardError message={error} />;
 
-  if (error) {
-    return (
-      <div className="flex items-center justify-center min-h-[400px]">
-        <Card className="w-full max-w-md">
-          <CardContent className="pt-6">
-            <div className="flex items-center gap-2 text-destructive">
-              <AlertTriangle className="h-5 w-5" />
-              <span>Failed to load dashboard data</span>
-            </div>
-            <p className="text-sm text-muted-foreground mt-2">{error}</p>
-          </CardContent>
-        </Card>
-      </div>
-    );
-  }
+  const myResults = resultsInMyClassYear.filter(r => r.teacherId === user?.id);
+  const classCount = staffProfile?.assignedClasses?.length ?? 0;
 
   return (
-    <div className="space-y-6">
-      {/* Welcome Header */}
-      <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
-        <div>
-          <h1 className="text-3xl font-bold tracking-tight">
-            Good morning, {user.firstName}
-          </h1>
-          <p className="text-muted-foreground">
-            Here&apos;s your teaching dashboard overview.
-          </p>
-        </div>
-        <div className="flex gap-2">
-          <Button asChild>
-            <a href="/dashboard/results/upload"><Upload className="mr-2 h-4 w-4" />Upload Results</a>
-          </Button>
-          <Button asChild variant="outline">
-            <a href="/attendance"><Calendar className="mr-2 h-4 w-4" />Attendance</a>
-          </Button>
-        </div>
-      </div>
+    <div className="mx-auto max-w-7xl space-y-5">
+      <DashboardHeader
+        title={`Welcome back, ${user.firstName}`}
+        text="Your class and your results at a glance."
+        actions={
+          <>
+            <Button asChild className={onWine.solid}>
+              <a href="/dashboard/results/upload"><Upload /> Upload Results</a>
+            </Button>
+            <Button asChild variant="outline" className={onWine.line}>
+              <a href="/attendance"><Calendar /> Attendance</a>
+            </Button>
+          </>
+        }
+        figures={[
+          { label: 'My students', value: totalAssignedStudents, note: 'In your classes' },
+          { label: 'Results uploaded', value: recentUploads.length, note: 'Recent uploads' },
+          { label: 'Subjects taught', value: new Set(myResults.map(r => r.subjectId)).size, note: 'Different subjects' },
+          { label: 'Average performance', value: `${avgClassPerformance}%`, note: 'Student average' },
+        ]}
+      />
 
-      {/* Stats Cards */}
-      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">My Students</CardTitle>
-            <Users className="h-4 w-4 text-muted-foreground" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold">{totalAssignedStudents}</div>
-            <p className="text-xs text-muted-foreground">
-              Students in your classes
-            </p>
-          </CardContent>
-        </Card>
+      <div className="grid items-start gap-5 xl:grid-cols-[1.7fr_1fr]">
+        <Panel
+          title="My students"
+          text={`Students in your assigned classes${classCount > 0 ? ` (${classCount} class${classCount !== 1 ? 'es' : ''})` : ''}`}
+          action={assignedStudents.length > 1 && (
+            <Tabs value={studentOrder} onValueChange={(value) => setStudentOrder(value as 'name' | 'id')}>
+              <TabsList aria-label="Sort students">
+                <TabsTrigger value="name">A–Z by name</TabsTrigger>
+                <TabsTrigger value="id">By ID</TabsTrigger>
+              </TabsList>
+            </Tabs>
+          )}
+        >
+          {assignedStudents.length > 0 ? (
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Student</TableHead>
+                  <TableHead>Class</TableHead>
+                  <TableHead>Roll No</TableHead>
+                  <TableHead>Performance</TableHead>
+                  <TableHead>Status</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {sortedStudents.map((student) => {
+                  // Average performance for this student (only in this class's academic year)
+                  const studentResults = resultsInMyClassYear.filter(r => r.studentId === student.id);
+                  const avgPerformance = studentResults.length > 0
+                    ? Math.round(studentResults.reduce((sum, r) => sum + r.percentage, 0) / studentResults.length)
+                    : 0;
 
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Results Uploaded</CardTitle>
-            <Upload className="h-4 w-4 text-muted-foreground" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold">{recentUploads.length}</div>
-            <p className="text-xs text-muted-foreground">
-              Recent uploads
-            </p>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Subjects Taught</CardTitle>
-            <BookOpen className="h-4 w-4 text-muted-foreground" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold">
-              {new Set(resultsInMyClassYear.filter(r => r.teacherId === user?.id).map(r => r.subjectId)).size}
-            </div>
-            <p className="text-xs text-muted-foreground">
-              Different subjects
-            </p>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Avg Performance</CardTitle>
-            <TrendingUp className="h-4 w-4 text-muted-foreground" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold">{avgClassPerformance}%</div>
-            <p className="text-xs text-muted-foreground">
-              Student average
-            </p>
-          </CardContent>
-        </Card>
-      </div>
-
-      <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-7">
-        {/* Assigned Students */}
-        <Card className="col-span-4">
-          <CardHeader>
-            <div className="flex flex-wrap items-start justify-between gap-3">
-              <div>
-                <CardTitle>My Students</CardTitle>
-                <CardDescription>
-                  Students in your assigned classes
-                  {staffProfile?.assignedClasses && staffProfile.assignedClasses.length > 0 && (
-                    <span className="ml-2">
-                      ({staffProfile.assignedClasses.length} class{staffProfile.assignedClasses.length !== 1 ? 'es' : ''})
-                    </span>
-                  )}
-                </CardDescription>
-              </div>
-              {assignedStudents.length > 1 && (
-                <Tabs value={studentOrder} onValueChange={(value) => setStudentOrder(value as 'name' | 'id')}>
-                  <TabsList aria-label="Sort students">
-                    <TabsTrigger value="name">A–Z by name</TabsTrigger>
-                    <TabsTrigger value="id">By ID</TabsTrigger>
-                  </TabsList>
-                </Tabs>
-              )}
-            </div>
-          </CardHeader>
-          <CardContent>
-            {assignedStudents.length > 0 ? (
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>Student</TableHead>
-                    <TableHead>Class</TableHead>
-                    <TableHead>Roll No</TableHead>
-                    <TableHead>Performance</TableHead>
-                    <TableHead>Status</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {sortedStudents.map((student) => {
-                    // Average performance for this student (only in this class's academic year)
-                    const studentResults = resultsInMyClassYear.filter(r => r.studentId === student.id);
-                    const avgPerformance = studentResults.length > 0
-                      ? Math.round(studentResults.reduce((sum, r) => sum + r.percentage, 0) / studentResults.length)
-                      : 0;
-
-                    return (
-                      <TableRow key={student.id}>
-                        <TableCell>
-                          <div className="flex items-center gap-3">
-                            <Avatar className="h-8 w-8">
-                              <AvatarFallback>
-                                {student.user.firstName[0]}{student.user.lastName[0]}
-                              </AvatarFallback>
-                            </Avatar>
-                            <div>
-                              <p className="font-medium text-sm">
-                                {student.user.firstName} {student.user.lastName}
-                              </p>
-                              <p className="text-xs text-muted-foreground">
-                                ID: {student.studentId}
-                              </p>
-                            </div>
+                  return (
+                    <TableRow key={student.id}>
+                      <TableCell className="py-3">
+                        <p className="font-medium">{student.user.firstName} {student.user.lastName}</p>
+                        <p className="text-muted-foreground">{student.studentId}</p>
+                      </TableCell>
+                      <TableCell>{student.class}</TableCell>
+                      <TableCell>{student.rollNumber}</TableCell>
+                      <TableCell>
+                        {avgPerformance > 0 ? (
+                          <div className="flex items-center gap-2.5">
+                            <Progress value={avgPerformance} className="w-20" />
+                            <span className="font-semibold tabular-nums">{avgPerformance}%</span>
                           </div>
-                        </TableCell>
-                        <TableCell>{student.class}</TableCell>
-                        <TableCell>{student.rollNumber}</TableCell>
-                        <TableCell>
-                          {avgPerformance > 0 ? (
-                            <div className="flex items-center gap-2">
-                              <Progress value={avgPerformance} className="w-16 h-2" />
-                              <span className="text-xs font-medium">{avgPerformance}%</span>
-                            </div>
-                          ) : (
-                            <span className="text-xs text-muted-foreground">No data</span>
-                          )}
-                        </TableCell>
-                        <TableCell>
-                          <Badge variant="outline" className="text-xs">
-                            Active
-                          </Badge>
-                        </TableCell>
-                      </TableRow>
-                    );
-                  })}
-                </TableBody>
-              </Table>
-            ) : (
-              <div className="text-center py-8 text-muted-foreground">
-                <Users className="h-12 w-12 mx-auto mb-4 opacity-50" />
-                <p>No students assigned yet</p>
-                <p className="text-sm">Students in your classes will appear here</p>
-              </div>
-            )}
-          </CardContent>
-        </Card>
+                        ) : (
+                          <span className="text-muted-foreground">No data</span>
+                        )}
+                      </TableCell>
+                      <TableCell><Badge variant="success">Active</Badge></TableCell>
+                    </TableRow>
+                  );
+                })}
+              </TableBody>
+            </Table>
+          ) : (
+            <EmptyNote icon={Users} title="No students assigned yet" text="Students in your classes will appear here" />
+          )}
+        </Panel>
 
-        {/* Recent Result Uploads */}
-        <Card className="col-span-3">
-          <CardHeader>
-            <CardTitle>Recent Uploads</CardTitle>
-            <CardDescription>
-              Results you&apos;ve uploaded recently
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <div className="space-y-4">
-              {recentUploads.length > 0 ? (
-                recentUploads.map((result) => {
+        <div className="grid gap-5">
+          <Panel title="Recent uploads" text="Results you have uploaded recently">
+            {recentUploads.length > 0 ? (
+              <div className="divide-y">
+                {recentUploads.map((result) => {
                   const student = assignedStudents.find(s => s.id === result.studentId);
                   return (
-                    <div key={result.id} className="flex items-center gap-3 p-3 border rounded-lg">
-                      <Avatar className="h-10 w-10">
-                        <AvatarFallback>
-                          {student?.user.firstName[0]}{student?.user.lastName[0]}
-                        </AvatarFallback>
-                      </Avatar>
-                      <div className="flex-1">
-                        <p className="font-medium text-sm">
-                          {student?.user.firstName} {student?.user.lastName}
-                        </p>
-                        <p className="text-xs text-muted-foreground">
-                          {result.subject_name || result.subjectId} • {result.term}
-                        </p>
-                      </div>
-                      <div className="text-right">
-                        <Badge variant="secondary" className="mb-1">
-                          {result.grade}
-                        </Badge>
-                        <p className="text-xs font-medium">{result.marks_obtained}/{result.total_marks}</p>
-                      </div>
-                    </div>
+                    <PersonRow
+                      key={result.id}
+                      initials={`${student?.user.firstName[0] ?? ''}${student?.user.lastName[0] ?? ''}`}
+                      name={`${student?.user.firstName ?? ''} ${student?.user.lastName ?? ''}`}
+                      detail={<>{result.subject_name || result.subjectId}, <span className="capitalize">{result.term}</span> term</>}
+                      right={
+                        <>
+                          <p className="font-semibold tabular-nums">{result.marks_obtained}/{result.total_marks}</p>
+                          <p className="text-sm text-muted-foreground">Grade {result.grade}</p>
+                        </>
+                      }
+                    />
                   );
-                })
-              ) : (
-                <div className="text-center py-8 text-muted-foreground">
-                  <Upload className="h-12 w-12 mx-auto mb-4 opacity-50" />
-                  <p>No recent uploads</p>
-                  <p className="text-sm">Upload results to see them here</p>
-                </div>
-              )}
-            </div>
-          </CardContent>
-        </Card>
-      </div>
+                })}
+              </div>
+            ) : (
+              <EmptyNote icon={Upload} title="No recent uploads" text="Upload results to see them here" />
+            )}
+          </Panel>
 
-      {/* Subject-wise Performance */}
-      <Card>
-        <CardHeader>
-          <CardTitle>Subject Performance</CardTitle>
-          <CardDescription>
-            Average performance across subjects you've taught
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <div className="space-y-4">
-            {/* Group results by subject */}
-            {Object.entries(
-              resultsInMyClassYear
-                .filter(r => r.teacherId === user?.id)
-                .reduce((acc, result) => {
+          <Panel title="Subject performance" text="Average across the subjects you have taught">
+            <div className="space-y-5">
+              {/* Group results by subject */}
+              {Object.entries(
+                myResults.reduce((acc, result) => {
                   const subjectKey = result.subject_name || result.subjectId;
                   if (!acc[subjectKey]) {
                     acc[subjectKey] = [];
@@ -435,102 +253,54 @@ export function StaffDashboard() {
                   acc[subjectKey].push(result);
                   return acc;
                 }, {} as Record<string, Result[]>)
-            ).map(([subject, subjectResults]) => {
-              const avgPerformance = subjectResults.length > 0
-                ? Math.round(subjectResults.reduce((sum, r) => sum + r.percentage, 0) / subjectResults.length)
-                : 0;
+              ).map(([subject, subjectResults]) => {
+                const avgPerformance = subjectResults.length > 0
+                  ? Math.round(subjectResults.reduce((sum, r) => sum + r.percentage, 0) / subjectResults.length)
+                  : 0;
 
-              return (
-                <div key={subject} className="space-y-2">
-                  <div className="flex items-center justify-between">
-                    <span className="text-sm font-medium">{subject}</span>
-                    <span className="text-sm text-muted-foreground">
-                      {avgPerformance}% average ({subjectResults.length} results)
-                    </span>
+                return (
+                  <div key={subject}>
+                    <div className="mb-2 flex items-baseline justify-between gap-3">
+                      <span className="font-medium">{subject}</span>
+                      <span className="font-semibold tabular-nums">{avgPerformance}%</span>
+                    </div>
+                    <Progress value={avgPerformance} />
+                    <p className="mt-1.5 text-sm text-muted-foreground">{subjectResults.length} results</p>
                   </div>
-                  <Progress value={avgPerformance} className="h-2" />
-                </div>
-              );
-            })}
-            {resultsInMyClassYear.filter(r => r.teacherId === user?.id).length === 0 && (
-              <div className="text-center py-8 text-muted-foreground">
-                <TrendingUp className="h-12 w-12 mx-auto mb-4 opacity-50" />
-                <p>No performance data yet</p>
-                <p className="text-sm">Upload results to see performance metrics</p>
-              </div>
-            )}
-          </div>
-        </CardContent>
-      </Card>
-
-      {/* Recent Announcements */}
-      {announcements.length > 0 && (
-        <Card>
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2">
-              <AlertTriangle className="h-5 w-5" />
-              Recent Announcements
-            </CardTitle>
-            <CardDescription>
-              Important notices and updates
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <div className="space-y-4">
-              {announcements.slice(0, 3).map((announcement) => (
-                <div key={announcement.id} className="flex items-start gap-3 p-3 border rounded-lg">
-                  <div className="mt-0.5">
-                    {announcement.priority === 'urgent' && <AlertTriangle className="h-4 w-4 text-red-600" />}
-                    {announcement.priority === 'high' && <AlertTriangle className="h-4 w-4 text-orange-600" />}
-                    {announcement.priority === 'medium' && <Clock className="h-4 w-4 text-blue-600" />}
-                    {announcement.priority === 'low' && <TrendingUp className="h-4 w-4 text-green-600" />}
-                  </div>
-                  <div className="flex-1">
-                    <h4 className="font-medium text-sm">{announcement.title}</h4>
-                    <p className="text-sm text-muted-foreground mt-1 line-clamp-2">
-                      {announcement.content}
-                    </p>
-                    <p className="text-xs text-muted-foreground mt-2">
-                      {new Date(announcement.createdAt).toLocaleDateString()} • {announcement.createdBy}
-                    </p>
-                  </div>
-                </div>
-              ))}
-
-              {announcements.length > 3 && (
-                <div className="text-center pt-2">
-                  <Button variant="outline" size="sm">
-                    View All Announcements
-                  </Button>
-                </div>
+                );
+              })}
+              {myResults.length === 0 && (
+                <EmptyNote icon={TrendingUp} title="No performance data yet" text="Upload results to see performance metrics" />
               )}
             </div>
-          </CardContent>
-        </Card>
+          </Panel>
+        </div>
+      </div>
+
+      {announcements.length > 0 && (
+        <Panel
+          title="Recent announcements"
+          text="Important notices and updates"
+          action={announcements.length > 3 && (
+            <Button variant="outline" size="sm">
+              View All Announcements
+            </Button>
+          )}
+        >
+          <NoticeList
+            notices={announcements.slice(0, 3).map(a => ({
+              id: a.id, title: a.title, content: a.content, priority: a.priority,
+              foot: <>{new Date(a.createdAt).toLocaleDateString()} · {a.createdBy}</>,
+            }))}
+          />
+        </Panel>
       )}
 
-      {/* Quick Actions */}
-      <Card>
-        <CardHeader>
-          <CardTitle>Quick Actions</CardTitle>
-          <CardDescription>
-            Frequently used features
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
-            <Button asChild variant="outline" className="h-20 flex-col gap-2">
-              <a href="/dashboard/results/upload"><Upload className="h-6 w-6" />Upload Results</a>
-            </Button>
-            <Button asChild variant="outline" className="h-20 flex-col gap-2">
-              <a href="/attendance"><Calendar className="h-6 w-6" />Mark Attendance</a>
-            </Button>
-            <Button asChild variant="outline" className="h-20 flex-col gap-2">
-              <a href="/settings"><Users className="h-6 w-6" />Settings</a>
-            </Button>
-          </div>
-        </CardContent>
-      </Card>
+      <Shortcuts>
+        <a href="/dashboard/results/upload" className={shortcut}><ShortcutIcon icon={Upload} /> Upload Results</a>
+        <a href="/attendance" className={shortcut}><ShortcutIcon icon={Calendar} /> Mark Attendance</a>
+        <a href="/settings" className={shortcut}><ShortcutIcon icon={Settings} /> Settings</a>
+      </Shortcuts>
     </div>
   );
 }

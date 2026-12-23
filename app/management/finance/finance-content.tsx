@@ -134,7 +134,7 @@ function TransactionsListCard({
                 </div>
               </div>
               <div className="flex items-center gap-3">
-                <Badge variant={t.status === 'paid' ? 'default' : t.status === 'overdue' ? 'destructive' : 'secondary'}>
+                <Badge variant={t.status === 'paid' ? 'success' : t.status === 'overdue' ? 'destructive' : 'secondary'}>
                   {t.status}
                 </Badge>
                 <p className="text-sm font-medium">₦{(t.totalAmount ?? t.amount).toLocaleString()}</p>
@@ -251,7 +251,7 @@ function PaymentsTab({ transactions }: { transactions: any[] }) {
                   </TableCell>
                   <TableCell className="capitalize">{t.term || '—'}</TableCell>
                   <TableCell>
-                    <Badge variant={t.status === 'paid' ? 'default' : t.status === 'overdue' ? 'destructive' : 'secondary'}>
+                    <Badge variant={t.status === 'paid' ? 'success' : t.status === 'overdue' ? 'destructive' : 'secondary'}>
                       {t.status}
                     </Badge>
                   </TableCell>

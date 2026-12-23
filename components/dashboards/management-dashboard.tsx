@@ -2,26 +2,15 @@
 
 import { useState, useEffect } from 'react';
 import { useAuth } from '@/contexts/auth-context';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Progress } from '@/components/ui/progress';
-import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Users, BookOpen, AlertTriangle, CheckCircle, MessageSquare, GraduationCap, Eye, EyeOff } from 'lucide-react';
 import {
-  Users,
-  TrendingUp,
-  Calendar,
-  BookOpen,
-  BarChart3,
-  AlertTriangle,
-  CheckCircle,
-  MessageSquare,
-  GraduationCap,
-  Eye,
-  EyeOff,
-} from 'lucide-react';
+  DashboardError, DashboardHeader, DashboardLoading, Panel, PersonRow, ShortcutIcon, Shortcuts, onWine, shortcut,
+} from './parts';
 import { NairaSign } from '@/components/icons/naira-sign';
 import { dashboardApi, feesApi, promotionApi, fetchAcademicYears, toggleResultsVisibility } from '@/lib/api';
 import { DashboardStats } from '@/types';
@@ -185,28 +174,8 @@ export function ManagementDashboard() {
 
   if (!user) return null;
 
-  if (loading) {
-    return (
-      <div className="space-y-6">
-        <div className="flex items-center justify-center h-64">
-          <div className="text-center">
-            <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary mx-auto mb-4"></div>
-            <p className="text-muted-foreground">Loading dashboard...</p>
-          </div>
-        </div>
-      </div>
-    );
-  }
-
-  if (!stats) {
-    return (
-      <div className="space-y-6">
-        <div className="flex items-center justify-center h-64">
-          <p className="text-muted-foreground">Failed to load dashboard data</p>
-        </div>
-      </div>
-    );
-  }
+  if (loading) return <DashboardLoading />;
+  if (!stats) return <DashboardError />;
 
   const totalStudents = stats.totalStudents || 0;
   const totalStaff = stats.totalStaff || 0;
@@ -219,377 +188,194 @@ export function ManagementDashboard() {
   const topPerformers = stats.topPerformers || [];
   const recentResults = stats.recentResults || [];
 
+  const initials = (name?: string) =>
+    name ? name.split(' ').map((n: string) => n[0]).join('').toUpperCase().slice(0, 2) : 'U';
+
   return (
-    <div className="space-y-6">
-      {/* Welcome Header */}
-      <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
-        <div>
-          <h1 className="text-3xl font-bold tracking-tight">
-            Welcome back, {user.firstName}
-          </h1>
-          <p className="text-muted-foreground">
-            Here&apos;s your Laazeere Academy management overview.
-          </p>
-        </div>
-        <div className="flex gap-2">
-          <Button asChild variant="outline">
-            <a href="/announcements">
-              <MessageSquare className="mr-2 h-4 w-4" />
-              Announcements
-            </a>
+    <div className="mx-auto max-w-7xl space-y-5">
+      <DashboardHeader
+        title={`Welcome back, ${user.firstName}`}
+        text="Here is how the school is doing."
+        actions={
+          <Button asChild variant="outline" className={onWine.line}>
+            <a href="/announcements"><MessageSquare /> Announcements</a>
           </Button>
+        }
+        figures={[
+          { label: 'Students', value: totalStudents.toLocaleString() },
+          { label: 'Teaching staff', value: totalStaff.toLocaleString() },
+          { label: 'Total revenue', value: `₦${totalRevenue.toLocaleString()}` },
+          { label: 'Average attendance', value: `${averageAttendance}%` },
+        ]}
+      />
+
+      <Shortcuts>
+        <a href="/management/students" className={shortcut}><ShortcutIcon icon={Users} /> Manage Students</a>
+        <a href="/management/staff" className={shortcut}><ShortcutIcon icon={BookOpen} /> Manage Staff</a>
+        <a href="/management/finance" className={shortcut}><ShortcutIcon icon={NairaSign} /> Finance</a>
+        <button type="button" onClick={openPromoteDialog} className={shortcut}>
+          <ShortcutIcon icon={GraduationCap} /> Promote Students
+        </button>
+      </Shortcuts>
+
+      <div className="grid items-start gap-5 xl:grid-cols-[1.5fr_1fr]">
+        <Panel title="School fees" text="Collected, pending and overdue">
+          <p className="flex flex-wrap items-baseline gap-x-3">
+            <span className="font-display text-5xl leading-none font-bold tabular-nums sm:text-6xl">{collectionRate}%</span>
+            <span className="text-lg text-muted-foreground">collected</span>
+          </p>
+          <Progress value={collectionRate} className="mt-5 h-4 bg-ochre/45 [&>[data-slot=progress-indicator]]:bg-success" />
+          <dl className="mt-5 grid gap-x-6 gap-y-3 sm:grid-cols-3">
+            {[
+              { label: 'Collected', value: totalRevenue, dot: 'bg-success' },
+              { label: 'Pending', value: pendingFees, dot: 'bg-ochre' },
+              { label: 'Overdue', value: overdueAmount, dot: 'bg-destructive' },
+            ].map(row => (
+              <div key={row.label} className="flex items-baseline justify-between gap-3 sm:block">
+                <dt className="flex items-center gap-2 text-sm text-muted-foreground">
+                  <span className={`size-2.5 rounded-full ${row.dot}`} /> {row.label}
+                </dt>
+                <dd className="font-display text-xl font-bold tabular-nums sm:mt-1">₦{row.value.toLocaleString()}</dd>
+              </div>
+            ))}
+          </dl>
+
+          <h3 className="mt-7 mb-4 border-t pt-6 font-display text-lg font-bold">Recent transactions</h3>
+          <div className="divide-y">
+            {recentTransactions.length > 0 ? [...recentTransactions]
+              .sort((a, b) => new Date(b.paymentDate || 0).getTime() - new Date(a.paymentDate || 0).getTime())
+              .slice(0, 5)
+              .map((transaction) => (
+                <PersonRow
+                  key={transaction.id}
+                  initials={initials(transaction.studentName)}
+                  name={transaction.studentName || 'Unknown Student'}
+                  detail={<>{transaction.feeStructureName || 'School Fee'}, <span className="capitalize">{transaction.term || 'N/A'}</span></>}
+                  right={
+                    <>
+                      <p className="font-semibold tabular-nums">₦{(transaction.totalAmount || 0).toLocaleString()}</p>
+                      <Badge variant={transaction.status === 'paid' ? 'success' : 'secondary'} className="mt-1 capitalize">
+                        {transaction.status || 'pending'}
+                      </Badge>
+                    </>
+                  }
+                />
+              )) : (
+              <p className="text-muted-foreground">No recent transactions</p>
+            )}
+          </div>
+        </Panel>
+
+        <div className="grid gap-5">
+          <Panel title="Needs attention" text="Important items to look at">
+            <ul className="divide-y">
+              {overdueAmount > 0 && (
+                <AlertRow icon={AlertTriangle} tone="bg-destructive/12 text-destructive" title="Overdue fee payments">
+                  ₦{overdueAmount.toLocaleString()} outstanding from previous academic year(s)
+                </AlertRow>
+              )}
+              {pendingFees > 0 && (
+                <AlertRow icon={AlertTriangle} tone="bg-accent text-accent-foreground" title="Pending fees">
+                  ₦{pendingFees.toLocaleString()} in fees not yet collected for the current year
+                </AlertRow>
+              )}
+              {recentResults.length > 0 && (
+                <AlertRow icon={CheckCircle} tone="bg-success/12 text-success" title="Recent results uploaded">
+                  {recentResults.length} result{recentResults.length !== 1 ? 's' : ''} uploaded recently, latest by {(recentResults[0] as any)?.uploadedBy || 'a teacher'}
+                </AlertRow>
+              )}
+              {overdueAmount === 0 && pendingFees === 0 && recentResults.length === 0 && (
+                <AlertRow icon={CheckCircle} tone="bg-success/12 text-success" title="All clear">
+                  No urgent items require attention right now
+                </AlertRow>
+              )}
+            </ul>
+          </Panel>
+
+          {activeYearId && (
+            <Panel title="Results visibility" text="Choose which terms students and parents can see. Fees must also be paid.">
+              <div className="divide-y">
+                {([
+                  { key: 'first_term_visible', term: 'first' as const, label: 'First Term' },
+                  { key: 'second_term_visible', term: 'second' as const, label: 'Second Term' },
+                  { key: 'third_term_visible', term: 'third' as const, label: 'Third Term' },
+                ] as { key: keyof typeof activeYearVisibility; term: 'first' | 'second' | 'third'; label: string }[]).map(({ key, term, label }) => {
+                  const visible = activeYearVisibility[key];
+                  return (
+                    <div key={term} className="flex items-center justify-between gap-3 py-3 first:pt-0 last:pb-0">
+                      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                        <span className="font-medium">{label}</span>
+                        <Badge variant={visible ? 'success' : 'secondary'}>{visible ? 'Visible' : 'Hidden'}</Badge>
+                      </div>
+                      <Button
+                        variant={visible ? 'outline' : 'default'}
+                        className="w-28"
+                        disabled={togglingResults === term}
+                        onClick={async () => {
+                          setTogglingResults(term);
+                          try {
+                            const res = await toggleResultsVisibility(activeYearId, !visible, term);
+                            setActiveYearVisibility(prev => ({ ...prev, [key]: res[key] }));
+                            toast.success(`${label} results ${res[key] ? 'visible' : 'hidden'} for students`);
+                          } catch {
+                            toast.error('Failed to update');
+                          } finally {
+                            setTogglingResults(null);
+                          }
+                        }}
+                      >
+                        {togglingResults === term ? 'Updating...' : visible
+                          ? <><EyeOff />Hide</>
+                          : <><Eye />Show</>
+                        }
+                      </Button>
+                    </div>
+                  );
+                })}
+              </div>
+            </Panel>
+          )}
         </div>
       </div>
 
-      {/* Key Metrics */}
-      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Total Students</CardTitle>
-            <Users className="h-4 w-4 text-muted-foreground" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold">{totalStudents}</div>
-            <p className="text-xs text-muted-foreground">
-              +2 from last month
-            </p>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Teaching Staff</CardTitle>
-            <BookOpen className="h-4 w-4 text-muted-foreground" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold">{totalStaff}</div>
-            <p className="text-xs text-muted-foreground">
-              All positions filled
-            </p>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Total Revenue</CardTitle>
-            <NairaSign className="h-4 w-4 text-muted-foreground" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold">₦{totalRevenue.toLocaleString()}</div>
-            <p className="text-xs text-muted-foreground">
-              {collectionRate}% collection rate
-            </p>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Avg Attendance</CardTitle>
-            <Calendar className="h-4 w-4 text-muted-foreground" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold">{averageAttendance}%</div>
-            <p className="text-xs text-muted-foreground">
-              Above target
-            </p>
-          </CardContent>
-        </Card>
-      </div>
-
-      <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-7">
-        {/* Financial Overview */}
-        <Card className="col-span-4">
-          <CardHeader>
-            <CardTitle>Financial Overview</CardTitle>
-            <CardDescription>
-              Fee collection and outstanding amounts
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <div className="space-y-4">
-              <div className="grid grid-cols-3 gap-4">
-                <div className="text-center">
-                  <p className="text-2xl font-bold text-primary">₦{totalRevenue.toLocaleString()}</p>
-                  <p className="text-xs text-muted-foreground">Collected</p>
-                </div>
-                <div className="text-center">
-                  <p className="text-2xl font-bold text-yellow-600">₦{pendingFees.toLocaleString()}</p>
-                  <p className="text-xs text-muted-foreground">Pending</p>
-                </div>
-                <div className="text-center">
-                  <p className="text-2xl font-bold text-red-600">₦{overdueAmount.toLocaleString()}</p>
-                  <p className="text-xs text-muted-foreground">Overdue</p>
-                </div>
-              </div>
-
-              <div className="space-y-2">
-                <div className="flex justify-between text-sm">
-                  <span>Collection Rate</span>
-                  <span>{collectionRate}%</span>
-                </div>
-                <Progress value={collectionRate} className="h-2" />
-              </div>
-
-              <div className="pt-4 border-t">
-                <h4 className="font-medium mb-3">Recent Transactions</h4>
-                <div className="space-y-2">
-                  {recentTransactions.length > 0 ? [...recentTransactions]
-                    .sort((a, b) => new Date(b.paymentDate || 0).getTime() - new Date(a.paymentDate || 0).getTime())
-                    .slice(0, 5)
-                    .map((transaction) => (
-                    <div key={transaction.id} className="flex items-center justify-between py-2">
-                      <div className="flex items-center gap-3">
-                        <Avatar className="h-8 w-8">
-                          <AvatarFallback>
-                            {transaction.studentName ? transaction.studentName.split(' ').map((n: string) => n[0]).join('').toUpperCase() : 'U'}
-                          </AvatarFallback>
-                        </Avatar>
-                        <div>
-                          <p className="text-sm font-medium">
-                            {transaction.studentName || 'Unknown Student'}
-                          </p>
-                          <p className="text-xs text-muted-foreground">
-                            {transaction.feeStructureName || 'School Fee'} • {transaction.term || 'N/A'}
-                          </p>
-                        </div>
-                      </div>
-                      <div className="text-right">
-                        <Badge variant={transaction.status === 'paid' ? 'default' : 'secondary'}>
-                          {transaction.status || 'pending'}
-                        </Badge>
-                        <p className="text-sm font-medium">₦{transaction.totalAmount || 0}</p>
-                      </div>
-                    </div>
-                  )) : (
-                    <p className="text-sm text-muted-foreground">No recent transactions</p>
-                  )}
-                </div>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-
-        {/* Top Performers */}
-        <Card className="col-span-3">
-          <CardHeader>
-            <CardTitle>Top Performers</CardTitle>
-            <CardDescription>
-              Students with highest grades
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <div className="space-y-4">
-              {topPerformers.length > 0 ? topPerformers.map((performer: any, index: number) => (
-                <div key={performer.id} className="flex items-center gap-3">
-                  <div className="flex items-center justify-center w-8 h-8 rounded-full bg-primary text-primary-foreground text-sm font-medium">
-                    {index + 1}
-                  </div>
-                  <Avatar className="h-10 w-10">
-                    <AvatarFallback>
-                      {performer.name ? performer.name.split(' ').map((n: string) => n[0]).join('').toUpperCase() : 'U'}
-                    </AvatarFallback>
-                  </Avatar>
-                  <div className="flex-1">
-                    <p className="font-medium">{performer.name || 'Unknown Student'}</p>
-                    <p className="text-sm text-muted-foreground">
-                      Class {performer.class || 'N/A'}
-                    </p>
-                  </div>
-                  <Badge variant="secondary">{performer.grade || 'A+'}</Badge>
-                </div>
-              )) : (
-                <p className="text-sm text-muted-foreground">No top performers data available</p>
-              )}
-            </div>
-          </CardContent>
-        </Card>
-      </div>
-
-      {/* Recent Activity */}
-      <div className="grid gap-6 md:grid-cols-2">
-        {/* Recent Results */}
-        <Card>
-          <CardHeader>
-            <CardTitle>Recent Result Uploads</CardTitle>
-            <CardDescription>
-              Latest academic results added to the system
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <div className="space-y-4">
-              {recentResults.length > 0 ? recentResults.map((result: any) => (
-                <div key={result.id} className="flex items-center gap-3 p-3 border rounded-lg">
-                  <Avatar className="h-10 w-10">
-                    <AvatarFallback>
-                      {result.studentName ? result.studentName.split(' ').map((n: string) => n[0]).join('').toUpperCase() : 'U'}
-                    </AvatarFallback>
-                  </Avatar>
-                  <div className="flex-1">
-                    <p className="font-medium">
-                      {result.studentName || 'Unknown Student'}
-                    </p>
-                    <p className="text-sm text-muted-foreground">
-                      {result.subjectName || 'Unknown Subject'} • {result.term || 'N/A'} • {result.grade || 'N/A'}
-                    </p>
-                  </div>
-                  <div className="text-right">
-                    <p className="text-sm font-medium">{result.marksObtained || 0}/{result.totalMarks || 100}</p>
-                    <p className="text-xs text-muted-foreground">
-                      {result.uploadedBy || 'System'}
-                    </p>
-                  </div>
-                </div>
-              )) : (
-                <p className="text-sm text-muted-foreground">No recent results available</p>
-              )}
-            </div>
-          </CardContent>
-        </Card>
-
-        {/* System Alerts — real data */}
-        <Card>
-          <CardHeader>
-            <CardTitle>System Alerts</CardTitle>
-            <CardDescription>Important items requiring attention</CardDescription>
-          </CardHeader>
-          <CardContent>
-            <div className="space-y-3">
-
-              {/* Overdue fees alert */}
-              {overdueAmount > 0 && (
-                <div className="flex items-start gap-3 p-3 border border-yellow-200 bg-yellow-50 dark:border-yellow-800 dark:bg-yellow-950 rounded-xl">
-                  <AlertTriangle className="h-5 w-5 text-yellow-600 mt-0.5 shrink-0" />
-                  <div>
-                    <p className="font-medium text-yellow-900 dark:text-yellow-100">Overdue Fee Payments</p>
-                    <p className="text-sm text-yellow-700 dark:text-yellow-300">
-                      ₦{overdueAmount.toLocaleString()} outstanding from previous academic year(s)
-                    </p>
-                  </div>
-                </div>
-              )}
-
-              {/* Pending fees */}
-              {pendingFees > 0 && (
-                <div className="flex items-start gap-3 p-3 border border-border bg-muted rounded-xl">
-                  <AlertTriangle className="h-5 w-5 text-muted-foreground mt-0.5 shrink-0" />
-                  <div>
-                    <p className="font-medium text-foreground">Pending Fees</p>
-                    <p className="text-sm text-muted-foreground">
-                      ₦{pendingFees.toLocaleString()} in fees not yet collected for the current year
-                    </p>
-                  </div>
-                </div>
-              )}
-
-              {/* Recent results uploaded */}
-              {recentResults.length > 0 && (
-                <div className="flex items-start gap-3 p-3 border border-border bg-secondary rounded-xl">
-                  <CheckCircle className="h-5 w-5 text-primary mt-0.5 shrink-0" />
-                  <div>
-                    <p className="font-medium text-foreground">Recent Results Uploaded</p>
-                    <p className="text-sm text-muted-foreground">
-                      {recentResults.length} result{recentResults.length !== 1 ? 's' : ''} uploaded recently — latest by {(recentResults[0] as any)?.uploadedBy || 'a teacher'}
-                    </p>
-                  </div>
-                </div>
-              )}
-
-              {/* All clear */}
-              {overdueAmount === 0 && pendingFees === 0 && recentResults.length === 0 && (
-                <div className="flex items-start gap-3 p-3 border border-border bg-muted rounded-xl">
-                  <CheckCircle className="h-5 w-5 text-primary mt-0.5 shrink-0" />
-                  <div>
-                    <p className="font-medium text-foreground">All Clear</p>
-                    <p className="text-sm text-muted-foreground">No urgent items require attention right now</p>
-                  </div>
-                </div>
-              )}
-
-            </div>
-          </CardContent>
-        </Card>
-      </div>
-
-      {/* Results Visibility Toggle */}
-      {activeYearId && (
-        <Card className="border-2 border-border">
-          <CardHeader className="pb-3">
-            <CardTitle className="text-base">Student Results Visibility</CardTitle>
-            <CardDescription>
-              Control which results students can see. Students with paid fees only see what you enable here.
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-3">
-            {([
-              { key: 'first_term_visible', term: 'first' as const, label: 'First Term' },
-              { key: 'second_term_visible', term: 'second' as const, label: 'Second Term' },
-              { key: 'third_term_visible', term: 'third' as const, label: 'Third Term' },
-            ] as { key: keyof typeof activeYearVisibility; term: 'first' | 'second' | 'third'; label: string }[]).map(({ key, term, label }) => {
-              const visible = activeYearVisibility[key];
-              return (
-                <div key={term} className="flex items-center justify-between p-3 bg-muted rounded-xl">
-                  <div className="flex items-center gap-3">
-                    <div className={`w-2 h-2 rounded-full ${visible ? 'bg-primary' : 'bg-muted-foreground'}`} />
-                    <span className="text-sm font-medium">{label}</span>
-                    <span className={`text-xs px-2 py-0.5 rounded-full ${visible ? 'bg-primary/10 text-primary' : 'bg-background text-muted-foreground'}`}>
-                      {visible ? 'Visible' : 'Hidden'}
-                    </span>
-                  </div>
-                  <Button
-                    size="sm"
-                    variant={visible ? 'outline' : 'default'}
-                    disabled={togglingResults === term}
-                    onClick={async () => {
-                      setTogglingResults(term);
-                      try {
-                        const res = await toggleResultsVisibility(activeYearId, !visible, term);
-                        setActiveYearVisibility(prev => ({ ...prev, [key]: res[key] }));
-                        toast.success(`${label} results ${res[key] ? 'visible' : 'hidden'} for students`);
-                      } catch {
-                        toast.error('Failed to update');
-                      } finally {
-                        setTogglingResults(null);
-                      }
-                    }}
-                  >
-                    {togglingResults === term ? 'Updating...' : visible
-                      ? <><EyeOff className="h-3.5 w-3.5 mr-1" />Hide</>
-                      : <><Eye className="h-3.5 w-3.5 mr-1" />Show</>
-                    }
-                  </Button>
-                </div>
-              );
-            })}
-          </CardContent>
-        </Card>
-      )}
-
-      {/* Quick Actions */}
-      <Card>
-        <CardHeader>
-          <CardTitle>Quick Actions</CardTitle>
-          <CardDescription>
-            Frequently used management features
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
-            <Button asChild variant="outline" className="h-20 flex-col gap-2">
-              <a href="/management/students"><Users className="h-6 w-6" />Manage Students</a>
-            </Button>
-            <Button asChild variant="outline" className="h-20 flex-col gap-2">
-              <a href="/management/staff"><BookOpen className="h-6 w-6" />Manage Staff</a>
-            </Button>
-            <Button asChild variant="outline" className="h-20 flex-col gap-2">
-              <a href="/management/finance"><NairaSign className="h-6 w-6" />Finance</a>
-            </Button>
-            <Button variant="outline" className="h-20 flex-col gap-2" onClick={openPromoteDialog}>
-              <GraduationCap className="h-6 w-6" />
-              Promote Students
-            </Button>
+      <div className="grid items-start gap-5 lg:grid-cols-2">
+        <Panel title="Recent result uploads" text="Latest academic results added to the system">
+          <div className="divide-y">
+            {recentResults.length > 0 ? recentResults.map((result: any) => (
+              <PersonRow
+                key={result.id}
+                initials={initials(result.studentName)}
+                name={result.studentName || 'Unknown Student'}
+                detail={<>{result.subjectName || 'Unknown Subject'}, <span className="capitalize">{result.term || 'N/A'}</span>, grade {result.grade || 'N/A'}</>}
+                right={
+                  <>
+                    <p className="font-semibold tabular-nums">{result.marksObtained || 0}/{result.totalMarks || 100}</p>
+                    <p className="max-w-28 truncate text-sm text-muted-foreground">{result.uploadedBy || 'System'}</p>
+                  </>
+                }
+              />
+            )) : (
+              <p className="text-muted-foreground">No recent results available</p>
+            )}
           </div>
-        </CardContent>
-      </Card>
+        </Panel>
+
+        <Panel title="Top performers" text="Students with the highest grades">
+          <div className="divide-y">
+            {topPerformers.length > 0 ? topPerformers.map((performer: any, index: number) => (
+              <PersonRow
+                key={`${performer.id}-${index}`}
+                initials={initials(performer.name)}
+                name={performer.name || 'Unknown Student'}
+                detail={performer.class || 'N/A'}
+                right={<span className="font-display text-2xl font-bold">{performer.grade || 'A+'}</span>}
+              />
+            )) : (
+              <p className="text-muted-foreground">No top performers data available</p>
+            )}
+          </div>
+        </Panel>
+      </div>
 
       {/* Promote Students Dialog */}
       <Dialog open={promoteOpen} onOpenChange={setPromoteOpen}>
@@ -658,10 +444,10 @@ export function ManagementDashboard() {
                         {studentStatuses[s.student_id] === 'graduated'
                           ? <span className="text-muted-foreground">Graduating</span>
                           : studentStatuses[s.student_id] === 'repeat'
-                          ? <span className="text-yellow-600">{s.current_class ?? '—'} (repeat)</span>
+                          ? <span className="text-amber-700 dark:text-amber-400">{s.current_class ?? '—'} (repeat)</span>
                           : s.next_class
                           ? s.next_class
-                          : <span className="text-red-500">No class found</span>}
+                          : <span className="text-destructive">No class found</span>}
                       </td>
                       <td className="p-3">
                         <Select
@@ -700,5 +486,22 @@ export function ManagementDashboard() {
         </DialogContent>
       </Dialog>
     </div>
+  );
+}
+
+function AlertRow({ icon: Icon, tone, title, children }: {
+  icon: typeof AlertTriangle;
+  tone: string;
+  title: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <li className="flex gap-3 py-4 first:pt-0 last:pb-0">
+      <span className={`grid size-9 shrink-0 place-items-center rounded-xl ${tone}`}><Icon className="size-5" /></span>
+      <div>
+        <p className="font-medium">{title}</p>
+        <p className="mt-0.5 text-sm text-muted-foreground">{children}</p>
+      </div>
+    </li>
   );
 }

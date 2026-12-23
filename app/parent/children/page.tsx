@@ -141,17 +141,17 @@ export default function ParentChildrenPage() {
                         const paid = paidTerms.includes(term);
                         const payment = childPayments.find(p => p.term === term);
                         return (
-                          <div key={term} className={`rounded-lg p-2 text-center text-xs ${paid ? 'bg-primary/10' : 'bg-background'}`}>
+                          <div key={term} className={`rounded-lg p-2 text-center text-xs ${paid ? 'bg-success/10' : 'bg-background'}`}>
                             <div className="mb-1">
                               {paid
-                                ? <CheckCircle className="h-3.5 w-3.5 text-primary mx-auto" />
+                                ? <CheckCircle className="h-3.5 w-3.5 text-success mx-auto" />
                                 : payment?.status === 'partial'
                                 ? <Clock className="h-3.5 w-3.5 text-amber-500 mx-auto" />
                                 : <AlertCircle className="h-3.5 w-3.5 text-muted-foreground mx-auto" />
                               }
                             </div>
                             <p className="capitalize font-medium">{term}</p>
-                            <p className={`text-xs ${paid ? 'text-primary' : 'text-muted-foreground'}`}>
+                            <p className={`text-xs ${paid ? 'text-success' : 'text-muted-foreground'}`}>
                               {paid ? 'Paid' : payment?.status === 'partial' ? 'Partial' : 'Unpaid'}
                             </p>
                           </div>
