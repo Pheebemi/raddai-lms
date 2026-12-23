@@ -2,16 +2,25 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Button } from '@/components/ui/button';
-import { Badge } from '@/components/ui/badge';
-import { admissionsApi, AdmissionInfo } from '@/lib/admissions-api';
-import { GraduationCap, FileText, Printer, AlertCircle, Loader2 } from 'lucide-react';
+import { AlertCircle, ArrowRight, Loader2 } from 'lucide-react';
+import { admissionsApi, AdmissionInfo, AdmissionLevel } from '@/lib/admissions-api';
+import { levelBucket, LevelBucket } from '@/lib/admission-fee-schedule';
+import { SiteFooter } from '@/components/site/site-footer';
+import { PHONES } from '@/components/site/contact';
 
 const naira = (amount: number) =>
   new Intl.NumberFormat('en-NG', {
     style: 'currency', currency: 'NGN', maximumFractionDigits: 0,
   }).format(amount);
+
+const WRAP = 'mx-auto max-w-7xl px-4 sm:px-6 lg:px-8';
+const CTA = 'inline-flex h-13 items-center justify-center gap-2 rounded-full px-7 font-semibold transition-opacity hover:opacity-90';
+
+const GROUPS: { bucket: LevelBucket; name: string }[] = [
+  { bucket: 'nursery_primary', name: 'Nursery and primary' },
+  { bucket: 'jss', name: 'Junior secondary' },
+  { bucket: 'sss', name: 'Senior secondary' },
+];
 
 export default function AdmissionsLandingPage() {
   const [info, setInfo] = useState<AdmissionInfo | null>(null);
@@ -25,132 +34,112 @@ export default function AdmissionsLandingPage() {
       .finally(() => setLoading(false));
   }, []);
 
+  const open = !!info?.is_open;
+  const closes = info?.closes_on
+    ? new Date(info.closes_on).toLocaleDateString('en-NG', { day: 'numeric', month: 'long', year: 'numeric' })
+    : null;
+
   return (
-    <div className="min-h-screen bg-background">
-      <div className="max-w-4xl mx-auto px-4 py-12 sm:py-16">
-        <div className="text-center mb-10">
-          <div className="w-14 h-14 bg-primary/10 rounded-2xl flex items-center justify-center mx-auto mb-4">
-            <GraduationCap className="h-7 w-7 text-primary" />
-          </div>
-          <h1 className="text-3xl sm:text-4xl font-bold tracking-tight">Admissions</h1>
-          <p className="text-muted-foreground mt-3 max-w-xl mx-auto">
-            Laazeere Academy, Jalingo — apply for a place from Pre-Nursery through SS 3.
-          </p>
-        </div>
-
-        {loading && (
-          <div className="flex items-center justify-center py-16 text-muted-foreground">
-            <Loader2 className="h-5 w-5 animate-spin mr-2" />
-            Checking whether admissions are open…
-          </div>
-        )}
-
-        {!loading && error && (
-          <Card className="border-destructive/40">
-            <CardContent className="flex items-start gap-3 py-6">
-              <AlertCircle className="h-5 w-5 text-destructive shrink-0 mt-0.5" />
-              <div>
-                <p className="font-medium">We could not load the admissions page.</p>
-                <p className="text-sm text-muted-foreground mt-1">{error}</p>
-              </div>
-            </CardContent>
-          </Card>
-        )}
-
-        {!loading && info && !info.is_open && (
-          <Card>
-            <CardContent className="text-center py-12">
-              <Badge variant="secondary" className="mb-4">Closed</Badge>
-              <h2 className="text-xl font-semibold">Admissions are not open at the moment</h2>
-              <p className="text-muted-foreground mt-2 max-w-md mx-auto">
-                Please check back later. If you already started an application, you can
-                still retrieve and print it.
+    <>
+      <main>
+        <section className="bg-wine text-white">
+          <div className={`${WRAP} grid gap-10 py-14 lg:grid-cols-[1.3fr_1fr] lg:items-end lg:py-20`}>
+            <div>
+              <h1 className="max-w-2xl font-display text-5xl leading-[1.02] font-bold sm:text-6xl">
+                {!loading && info && !open ? 'Admissions are closed for now' : 'Apply to Laazeere Academy'}
+              </h1>
+              <p className="mt-5 max-w-xl text-lg leading-relaxed text-white/85">
+                {!loading && info && !open
+                  ? 'Please check back later. If you already started an application, you can still find it and print it.'
+                  : 'Enter a few details, pay the application fee online, then fill the full form. Places are for Pre-Nursery to SS 3.'}
               </p>
-              <Button asChild variant="outline" className="mt-6">
-                <Link href="/admissions/retrieve">
-                  <Printer className="h-4 w-4 mr-2" />
-                  Retrieve my form
+              {open && (info?.academic_year || closes) && (
+                <p className="mt-5 flex items-center gap-2.5">
+                  <span className="size-2.5 shrink-0 rounded-full bg-ochre" />
+                  <span>
+                    {info?.academic_year ? `Open for ${info.academic_year}` : 'Open now'}
+                    {closes ? `, closing ${closes}` : ''}
+                  </span>
+                </p>
+              )}
+            </div>
+            <div className="flex flex-col gap-3 lg:items-stretch">
+              {open && (
+                <Link href="/admissions/apply" className={`${CTA} bg-ochre text-[oklch(0.285_0.085_17)]`}>
+                  Start a new application <ArrowRight className="size-5" />
                 </Link>
-              </Button>
-            </CardContent>
-          </Card>
-        )}
-
-        {!loading && info?.is_open && (
-          <div className="space-y-6">
-            {info.instructions && (
-              <Card>
-                <CardHeader>
-                  <CardTitle className="text-base">Before you begin</CardTitle>
-                </CardHeader>
-                <CardContent>
-                  <p className="text-sm text-muted-foreground whitespace-pre-line">
-                    {info.instructions}
-                  </p>
-                </CardContent>
-              </Card>
-            )}
-
-            <Card>
-              <CardHeader>
-                <CardTitle className="text-base">Application fee by class</CardTitle>
-              </CardHeader>
-              <CardContent>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                  {info.levels.map(level => (
-                    <div
-                      key={level.value}
-                      className="flex items-center justify-between rounded-xl border border-border px-4 py-3"
-                    >
-                      <span className="text-sm font-medium">{level.label}</span>
-                      <span className="text-sm text-primary font-semibold">
-                        {naira(level.fee)}
-                      </span>
-                    </div>
-                  ))}
-                </div>
-                {info.closes_on && (
-                  <p className="text-xs text-muted-foreground mt-4">
-                    Applications close on{' '}
-                    {new Date(info.closes_on).toLocaleDateString('en-NG', {
-                      day: 'numeric', month: 'long', year: 'numeric',
-                    })}
-                    .
-                  </p>
-                )}
-              </CardContent>
-            </Card>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <Card className="hover:border-primary/40 transition-colors">
-                <CardContent className="py-6">
-                  <FileText className="h-5 w-5 text-primary mb-3" />
-                  <h3 className="font-semibold">Start a new application</h3>
-                  <p className="text-sm text-muted-foreground mt-1 mb-4">
-                    Enter a few details, pay the application fee, then fill the full form.
-                  </p>
-                  <Button asChild className="w-full">
-                    <Link href="/admissions/apply">Apply now</Link>
-                  </Button>
-                </CardContent>
-              </Card>
-
-              <Card className="hover:border-primary/40 transition-colors">
-                <CardContent className="py-6">
-                  <Printer className="h-5 w-5 text-primary mb-3" />
-                  <h3 className="font-semibold">Continue or reprint</h3>
-                  <p className="text-sm text-muted-foreground mt-1 mb-4">
-                    Already paid? Look your form up with the email or phone you used.
-                  </p>
-                  <Button asChild variant="outline" className="w-full">
-                    <Link href="/admissions/retrieve">Retrieve my form</Link>
-                  </Button>
-                </CardContent>
-              </Card>
+              )}
+              <Link href="/admissions/retrieve" className={`${CTA} text-white ring-1 ring-white/45 ring-inset`}>
+                Continue or reprint my form
+              </Link>
+              <p className="text-white/75">
+                Already paid? Find your form with the email or phone number you used.
+              </p>
             </div>
           </div>
-        )}
-      </div>
-    </div>
+        </section>
+
+        <div className={`${WRAP} min-h-80 py-16 lg:py-24`}>
+          {loading && (
+            <p className="flex items-center gap-2 text-muted-foreground">
+              <Loader2 className="size-5 animate-spin" /> Checking whether admissions are open…
+            </p>
+          )}
+
+          {!loading && error && (
+            <div className="flex max-w-xl items-start gap-3">
+              <AlertCircle className="mt-0.5 size-5 shrink-0 text-destructive" />
+              <div>
+                <p className="font-semibold">We could not load the admission details.</p>
+                <p className="mt-1 text-muted-foreground">{error}</p>
+                <p className="mt-1 text-muted-foreground">Refresh the page, or call {PHONES[0]}.</p>
+              </div>
+            </div>
+          )}
+
+          {!loading && info && !open && (
+            <p className="max-w-xl text-lg text-muted-foreground">
+              Questions about the next intake? Call the admissions office on{' '}
+              <a href={`tel:${PHONES[0]}`} className="font-semibold text-foreground underline underline-offset-4">{PHONES[0]}</a>.
+            </p>
+          )}
+
+          {!loading && open && info && (
+            <>
+              {info.instructions && (
+                <section className="mb-16 grid gap-4 lg:grid-cols-[1fr_2fr]">
+                  <h2 className="font-display text-3xl font-bold">Before you begin</h2>
+                  <p className="max-w-2xl text-lg leading-relaxed whitespace-pre-line">{info.instructions}</p>
+                </section>
+              )}
+              <h2 className="font-display text-3xl font-bold sm:text-4xl">Application fee by class</h2>
+              <div className="mt-8 grid gap-x-12 gap-y-12 md:grid-cols-3">
+                {GROUPS.map(group => {
+                  const levels = info.levels.filter(level => levelBucket(level.value) === group.bucket);
+                  return levels.length > 0 && <FeeGroup key={group.bucket} name={group.name} levels={levels} />;
+                })}
+              </div>
+            </>
+          )}
+        </div>
+      </main>
+      <SiteFooter />
+    </>
+  );
+}
+
+function FeeGroup({ name, levels }: { name: string; levels: AdmissionLevel[] }) {
+  return (
+    <section>
+      <h3 className="border-b-2 border-foreground pb-3 font-display text-xl font-semibold">{name}</h3>
+      <dl className="divide-y divide-border">
+        {levels.map(level => (
+          <div key={level.value} className="flex items-baseline justify-between gap-4 py-3">
+            <dt>{level.label}</dt>
+            <dd className="font-semibold tabular-nums">{naira(level.fee)}</dd>
+          </div>
+        ))}
+      </dl>
+    </section>
   );
 }

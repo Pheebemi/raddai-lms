@@ -43,6 +43,11 @@
   --color-google-blue: var(--google-blue);
   --color-google-green: var(--google-green);
 
+  --color-wine: var(--wine);
+  --color-ochre: var(--ochre);
+  --color-clay: var(--clay);
+
+  --font-display: "Gabarito", "Plus Jakarta Sans", system-ui, sans-serif;
   --font-sans: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
 }
 
@@ -147,5 +152,73 @@
   }
   body {
     @apply bg-background text-foreground;
+  }
+}
+
+/*
+ * Public pages (landing and admissions) wear the school's own colours: the
+ * maroon of the uniform, the ochre of the classroom walls and the clay of the
+ * crest. The portal keeps the emerald theme above.
+ */
+.public-site {
+  --wine: oklch(0.285 0.085 17);
+  --ochre: oklch(0.815 0.145 78);
+  --clay: oklch(0.575 0.105 35);
+
+  --background: oklch(1 0 0);
+  --foreground: oklch(0.235 0.045 17);
+  --card: oklch(1 0 0);
+  --card-foreground: oklch(0.235 0.045 17);
+  --primary: oklch(0.375 0.115 18);
+  --primary-foreground: oklch(1 0 0);
+  --secondary: oklch(0.955 0.012 30);
+  --secondary-foreground: oklch(0.335 0.095 18);
+  --muted: oklch(0.968 0.007 30);
+  --muted-foreground: oklch(0.465 0.03 20);
+  --accent: oklch(0.945 0.055 82);
+  --accent-foreground: oklch(0.335 0.095 18);
+  --border: oklch(0.895 0.013 30);
+  --input: oklch(0.86 0.016 30);
+  --ring: oklch(0.575 0.105 35);
+
+  background: var(--background);
+  color: var(--foreground);
+}
+
+.dark .public-site {
+  --wine: oklch(0.255 0.075 17);
+  --ochre: oklch(0.8 0.135 78);
+  --clay: oklch(0.6 0.105 35);
+
+  --background: oklch(0.165 0.024 17);
+  --foreground: oklch(0.945 0.012 40);
+  --card: oklch(0.215 0.034 17);
+  --card-foreground: oklch(0.945 0.012 40);
+  --primary: oklch(0.8 0.135 78);
+  --primary-foreground: oklch(0.235 0.06 17);
+  --secondary: oklch(0.275 0.045 17);
+  --secondary-foreground: oklch(0.93 0.03 60);
+  --muted: oklch(0.205 0.03 17);
+  --muted-foreground: oklch(0.745 0.022 30);
+  --accent: oklch(0.32 0.055 17);
+  --accent-foreground: oklch(0.945 0.012 40);
+  --border: oklch(0.335 0.04 17);
+  --input: oklch(0.38 0.04 17);
+}
+
+.public-site h1,
+.public-site h2,
+.public-site h3 {
+  text-wrap: balance;
+}
+
+html:has(.public-site) {
+  scroll-behavior: smooth;
+  scroll-padding-top: 5rem;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html:has(.public-site) {
+    scroll-behavior: auto;
   }
 }
