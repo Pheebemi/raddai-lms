@@ -108,10 +108,10 @@ export default function ResultsVisibilityPage() {
                 return (
                   <div key={term} className="flex items-center justify-between p-4 bg-muted rounded-2xl">
                     <div className="flex items-center gap-3">
-                      <div className={`w-2.5 h-2.5 rounded-full ${visible ? 'bg-primary' : 'bg-muted-foreground/40'}`} />
+                      <div className={`w-2.5 h-2.5 rounded-full ${visible ? 'bg-success' : 'bg-muted-foreground/40'}`} />
                       <span className="font-medium">{label}</span>
                       <span className={`text-xs px-2 py-0.5 rounded-full ${
-                        visible ? 'bg-primary/10 text-primary' : 'bg-background text-muted-foreground'
+                        visible ? 'bg-success/10 text-success' : 'bg-background text-muted-foreground'
                       }`}>
                         {visible ? 'Visible to students' : 'Hidden'}
                       </span>

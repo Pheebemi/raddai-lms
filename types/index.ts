@@ -319,6 +319,8 @@ export interface NavItem {
   href: string;
   icon: string;
   badge?: string | number;
+  /** Heading shown above this item in the sidebar. */
+  section?: string;
   children?: NavItem[];
 }
 

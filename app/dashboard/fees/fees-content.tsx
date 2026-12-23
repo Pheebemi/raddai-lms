@@ -1175,7 +1175,7 @@ export function FeesContent() {
                           <TableCell className="font-medium">₦{payment.amount.toLocaleString()}</TableCell>
                           <TableCell>
                             <Badge variant={
-                              payment.status === 'paid' ? 'default' :
+                              payment.status === 'paid' ? 'success' :
                               payment.status === 'pending' ? 'secondary' :
                               payment.status === 'overdue' ? 'destructive' : 'outline'
                             }>

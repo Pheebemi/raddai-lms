@@ -13,6 +13,7 @@ import { cashierApi, classesApi, feeStructureApi, feesApi, fetchAcademicYears, h
 import { CashierSummary, Class, FeeStructure, FeeTransaction } from '@/types';
 import { RecordPaymentDialog } from '@/components/finance/record-payment-dialog';
 import { ClassPaymentStatus } from '@/app/management/finance/class-payment-status';
+import { DashboardHeader, onWine } from './parts';
 import { ReportsTab } from '@/app/management/finance/reports-tab';
 
 const naira = (value: number) => `₦${value.toLocaleString()}`;
@@ -79,65 +80,43 @@ export function CashierDashboard() {
   });
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
-        <div>
-          <h1 className="text-3xl font-semibold tracking-tight">Fee Desk</h1>
-          <p className="text-muted-foreground">
-            {user ? `${user.firstName} ${user.lastName}` : 'Cashier'} · record payments, print receipts, check who has paid
-          </p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <Input
-            type="date"
-            aria-label="Date"
-            value={date}
-            onChange={e => setPickedDate(e.target.value)}
-            className="w-44"
-          />
-          <Button onClick={() => setRecordOpen(true)}>
-            <Plus className="mr-2 h-4 w-4" />
-            Record Payment
-          </Button>
-        </div>
-      </div>
-
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <Card>
-          <CardHeader className="pb-2">
-            <CardDescription>{isToday ? 'Collected today' : `Collected ${prettyDate}`}</CardDescription>
-            <CardTitle className="text-3xl" data-testid="day-total">{naira(summary?.day.total ?? 0)}</CardTitle>
-          </CardHeader>
-          <CardContent className="text-xs text-muted-foreground">
-            {summary?.day.count ?? 0} payment{summary?.day.count === 1 ? '' : 's'}
-          </CardContent>
-        </Card>
-        <Card>
-          <CardHeader className="pb-2">
-            <CardDescription>This week</CardDescription>
-            <CardTitle className="text-3xl">{naira(summary?.weekTotal ?? 0)}</CardTitle>
-          </CardHeader>
-          <CardContent className="text-xs text-muted-foreground">Monday to {isToday ? 'today' : 'the chosen day'}</CardContent>
-        </Card>
-        <Card>
-          <CardHeader className="pb-2">
-            <CardDescription>This month</CardDescription>
-            <CardTitle className="text-3xl">{naira(summary?.monthTotal ?? 0)}</CardTitle>
-          </CardHeader>
-          <CardContent className="text-xs text-muted-foreground">Up to the chosen day</CardContent>
-        </Card>
-        <Card>
-          <CardHeader className="pb-2">
-            <CardDescription>This session{summary?.session ? ` (${summary.session.name})` : ''}</CardDescription>
-            <CardTitle className="text-3xl">{naira(summary?.session?.total ?? 0)}</CardTitle>
-          </CardHeader>
-          <CardContent className="text-xs text-muted-foreground">
-            {summary?.session
+    <div className="mx-auto max-w-7xl space-y-5">
+      <DashboardHeader
+        title="Fee Desk"
+        text={`${user ? `${user.firstName} ${user.lastName}` : 'Cashier'}. Record payments, print receipts and check who has paid.`}
+        actions={
+          <>
+            <Input
+              type="date"
+              aria-label="Date"
+              value={date}
+              onChange={e => setPickedDate(e.target.value)}
+              className="h-11 w-44 rounded-full border-white/40 bg-transparent px-4 text-white [color-scheme:dark] dark:bg-transparent"
+            />
+            <Button onClick={() => setRecordOpen(true)} className={onWine.solid}>
+              <Plus />
+              Record Payment
+            </Button>
+          </>
+        }
+        figures={[
+          {
+            label: isToday ? 'Collected today' : `Collected ${prettyDate}`,
+            value: naira(summary?.day.total ?? 0),
+            note: `${summary?.day.count ?? 0} payment${summary?.day.count === 1 ? '' : 's'}`,
+            testId: 'day-total',
+          },
+          { label: 'This week', value: naira(summary?.weekTotal ?? 0), note: `Monday to ${isToday ? 'today' : 'the chosen day'}` },
+          { label: 'This month', value: naira(summary?.monthTotal ?? 0), note: 'Up to the chosen day' },
+          {
+            label: `This session${summary?.session ? ` (${summary.session.name})` : ''}`,
+            value: naira(summary?.session?.total ?? 0),
+            note: summary?.session
               ? `1st ${naira(summary.session.byTerm.first)} · 2nd ${naira(summary.session.byTerm.second)} · 3rd ${naira(summary.session.byTerm.third)}`
-              : 'No active session'}
-          </CardContent>
-        </Card>
-      </div>
+              : 'No active session',
+          },
+        ]}
+      />
 
       <Tabs defaultValue="payments" className="space-y-4">
         <TabsList>

@@ -1,20 +1,10 @@
 'use client';
 
 import { useAuth } from '@/contexts/auth-context';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
-import { Separator } from '@/components/ui/separator';
-import {
-  Shield,
-  Users,
-  Settings,
-  Database,
-  AlertTriangle,
-  CheckCircle,
-  Activity,
-  Server
-} from 'lucide-react';
+import { Shield, Users, Settings, Database, AlertTriangle, CheckCircle, Activity } from 'lucide-react';
+import { DashboardHeader, Panel, ShortcutIcon, Shortcuts, onWine, shortcut } from './parts';
 import { mockUsers, mockStudents, mockStaff } from '@/lib/mock-data';
 
 export function AdminDashboard() {
@@ -61,245 +51,90 @@ export function AdminDashboard() {
     },
   ];
 
+  const djangoAdmin = `${process.env.NEXT_PUBLIC_API_URL?.replace('/api', '')}/admin/`;
+
+  const health = [
+    { name: 'Database', detail: 'All connections healthy', status: 'Operational' },
+    { name: 'API Services', detail: 'Response time: 45ms', status: 'Operational' },
+    { name: 'File Storage', detail: '85% capacity used', status: 'Operational' },
+    { name: 'Backup System', detail: 'Last backup: 6 hours ago', status: 'Warning' },
+  ];
+
   return (
-    <div className="space-y-6">
-      {/* Welcome Header */}
-      <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
-        <div>
-          <h1 className="text-3xl font-bold tracking-tight">
-            System Administration
-          </h1>
-          <p className="text-muted-foreground">
-            Monitor and manage the Laazeere Academy system.
-          </p>
-        </div>
-        <div className="flex gap-2">
-          <Button asChild>
-            <a href="/settings"><Settings className="mr-2 h-4 w-4" />Settings</a>
-          </Button>
-          <Button asChild variant="outline">
-            <a href={`${process.env.NEXT_PUBLIC_API_URL?.replace('/api', '')}/admin/`} target="_blank">
-              <Database className="mr-2 h-4 w-4" />Django Admin
-            </a>
-          </Button>
-        </div>
+    <div className="mx-auto max-w-7xl space-y-5">
+      <DashboardHeader
+        title="System Administration"
+        text="Monitor and manage the Laazeere Academy system."
+        actions={
+          <>
+            <Button asChild className={onWine.solid}>
+              <a href="/settings"><Settings /> Settings</a>
+            </Button>
+            <Button asChild variant="outline" className={onWine.line}>
+              <a href={djangoAdmin} target="_blank"><Database /> Django Admin</a>
+            </Button>
+          </>
+        }
+        figures={[
+          { label: 'Total users', value: totalUsers, note: 'All roles combined' },
+          { label: 'Active users', value: activeUsers, note: 'Currently online' },
+          { label: 'System uptime', value: systemUptime, note: 'Last 30 days' },
+          { label: 'Data integrity', value: 'Excellent', note: 'All systems operational' },
+        ]}
+      />
+
+      <Shortcuts>
+        <a href="/management/students" className={shortcut}><ShortcutIcon icon={Users} /> Students</a>
+        <a href="/management/staff" className={shortcut}><ShortcutIcon icon={Shield} /> Staff</a>
+        <a href="/management/finance" className={shortcut}><ShortcutIcon icon={Activity} /> Finance</a>
+        <a href={djangoAdmin} target="_blank" className={shortcut}><ShortcutIcon icon={Database} /> Django Admin</a>
+      </Shortcuts>
+
+      <div className="grid items-start gap-5 lg:grid-cols-2">
+        <Panel title="System health" text="Current status of all system components">
+          <ul className="divide-y">
+            {health.map(item => (
+              <li key={item.name} className="flex items-center gap-3 py-3 first:pt-0 last:pb-0">
+                {item.status === 'Warning'
+                  ? <AlertTriangle className="size-5 shrink-0 text-amber-600 dark:text-amber-400" />
+                  : <CheckCircle className="size-5 shrink-0 text-success" />}
+                <div className="min-w-0 flex-1">
+                  <p className="font-medium">{item.name}</p>
+                  <p className="text-sm text-muted-foreground">{item.detail}</p>
+                </div>
+                <Badge variant={item.status === 'Warning' ? 'outline' : 'success'}>{item.status}</Badge>
+              </li>
+            ))}
+          </ul>
+        </Panel>
+
+        <Panel title="Recent activity" text="Latest system events and user actions">
+          <ul className="divide-y">
+            {recentActivities.map(activity => (
+              <li key={activity.id} className="py-3 first:pt-0 last:pb-0">
+                <p className="font-medium">{activity.action}</p>
+                <p className="text-sm text-muted-foreground">by {activity.user}, {activity.timestamp}</p>
+              </li>
+            ))}
+          </ul>
+        </Panel>
       </div>
 
-      {/* System Overview */}
-      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Total Users</CardTitle>
-            <Users className="h-4 w-4 text-muted-foreground" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold">{totalUsers}</div>
-            <p className="text-xs text-muted-foreground">
-              All roles combined
-            </p>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Active Users</CardTitle>
-            <Activity className="h-4 w-4 text-muted-foreground" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold">{activeUsers}</div>
-            <p className="text-xs text-muted-foreground">
-              Currently online
-            </p>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">System Uptime</CardTitle>
-            <Server className="h-4 w-4 text-muted-foreground" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold">{systemUptime}</div>
-            <p className="text-xs text-muted-foreground">
-              Last 30 days
-            </p>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Data Integrity</CardTitle>
-            <Shield className="h-4 w-4 text-muted-foreground" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold text-green-600">Excellent</div>
-            <p className="text-xs text-muted-foreground">
-              All systems operational
-            </p>
-          </CardContent>
-        </Card>
-      </div>
-
-      <div className="grid gap-6 md:grid-cols-2">
-        {/* System Health */}
-        <Card>
-          <CardHeader>
-            <CardTitle>System Health</CardTitle>
-            <CardDescription>
-              Current status of all system components
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            <div className="flex items-center justify-between p-3 border rounded-lg">
-              <div className="flex items-center gap-3">
-                <CheckCircle className="h-5 w-5 text-green-500" />
-                <div>
-                  <p className="font-medium">Database</p>
-                  <p className="text-sm text-muted-foreground">All connections healthy</p>
-                </div>
-              </div>
-              <Badge variant="secondary">Operational</Badge>
+      <Panel title="User management" text="Overview of all user accounts in the system">
+        <dl className="grid gap-6 sm:grid-cols-3">
+          {[
+            { label: 'Students', value: totalStudents, note: 'Active accounts' },
+            { label: 'Staff members', value: totalStaff, note: 'Teaching faculty' },
+            { label: 'Parents', value: mockUsers.filter(u => u.role === 'parent').length, note: 'Guardian accounts' },
+          ].map(item => (
+            <div key={item.label}>
+              <dt className="font-medium">{item.label}</dt>
+              <dd className="font-display text-4xl font-bold tabular-nums">{item.value}</dd>
+              <dd className="text-sm text-muted-foreground">{item.note}</dd>
             </div>
-
-            <div className="flex items-center justify-between p-3 border rounded-lg">
-              <div className="flex items-center gap-3">
-                <CheckCircle className="h-5 w-5 text-green-500" />
-                <div>
-                  <p className="font-medium">API Services</p>
-                  <p className="text-sm text-muted-foreground">Response time: 45ms</p>
-                </div>
-              </div>
-              <Badge variant="secondary">Operational</Badge>
-            </div>
-
-            <div className="flex items-center justify-between p-3 border rounded-lg">
-              <div className="flex items-center gap-3">
-                <CheckCircle className="h-5 w-5 text-green-500" />
-                <div>
-                  <p className="font-medium">File Storage</p>
-                  <p className="text-sm text-muted-foreground">85% capacity used</p>
-                </div>
-              </div>
-              <Badge variant="secondary">Operational</Badge>
-            </div>
-
-            <div className="flex items-center justify-between p-3 border rounded-lg">
-              <div className="flex items-center gap-3">
-                <AlertTriangle className="h-5 w-5 text-yellow-500" />
-                <div>
-                  <p className="font-medium">Backup System</p>
-                  <p className="text-sm text-muted-foreground">Last backup: 6 hours ago</p>
-                </div>
-              </div>
-              <Badge variant="outline">Warning</Badge>
-            </div>
-          </CardContent>
-        </Card>
-
-        {/* Recent Activity */}
-        <Card>
-          <CardHeader>
-            <CardTitle>Recent Activity</CardTitle>
-            <CardDescription>
-              Latest system events and user actions
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <div className="space-y-4">
-              {recentActivities.map((activity) => (
-                <div key={activity.id} className="flex items-start gap-3">
-                  <div className={`h-2 w-2 rounded-full mt-2 ${
-                    activity.type === 'auth' ? 'bg-blue-500' :
-                    activity.type === 'academic' ? 'bg-green-500' :
-                    activity.type === 'finance' ? 'bg-yellow-500' : 'bg-purple-500'
-                  }`} />
-                  <div className="flex-1">
-                    <p className="font-medium">{activity.action}</p>
-                    <p className="text-sm text-muted-foreground">
-                      by {activity.user} • {activity.timestamp}
-                    </p>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </CardContent>
-        </Card>
-      </div>
-
-      {/* User Management Overview */}
-      <Card>
-        <CardHeader>
-          <CardTitle>User Management</CardTitle>
-          <CardDescription>
-            Overview of all user accounts in the system
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <div className="grid gap-4 md:grid-cols-3">
-            <div className="text-center p-4 border rounded-lg">
-              <div className="text-2xl font-bold text-primary mb-1">{totalStudents}</div>
-              <p className="text-sm text-muted-foreground">Students</p>
-              <p className="text-xs text-muted-foreground mt-1">Active accounts</p>
-            </div>
-
-            <div className="text-center p-4 border rounded-lg">
-              <div className="text-2xl font-bold text-primary mb-1">{totalStaff}</div>
-              <p className="text-sm text-muted-foreground">Staff Members</p>
-              <p className="text-xs text-muted-foreground mt-1">Teaching faculty</p>
-            </div>
-
-            <div className="text-center p-4 border rounded-lg">
-              <div className="text-2xl font-bold text-primary mb-1">
-                {mockUsers.filter(u => u.role === 'parent').length}
-              </div>
-              <p className="text-sm text-muted-foreground">Parents</p>
-              <p className="text-xs text-muted-foreground mt-1">Guardian accounts</p>
-            </div>
-          </div>
-
-          <Separator className="my-4" />
-
-          <div className="flex gap-2">
-            <Button asChild variant="outline" size="sm">
-              <a href="/management/students"><Users className="mr-2 h-4 w-4" />Manage Students</a>
-            </Button>
-            <Button asChild variant="outline" size="sm">
-              <a href="/management/staff"><Shield className="mr-2 h-4 w-4" />Manage Staff</a>
-            </Button>
-            <Button asChild variant="outline" size="sm">
-              <a href="/settings"><Settings className="mr-2 h-4 w-4" />Settings</a>
-            </Button>
-          </div>
-        </CardContent>
-      </Card>
-
-      {/* Quick Actions */}
-      <Card>
-        <CardHeader>
-          <CardTitle>Administrative Actions</CardTitle>
-          <CardDescription>
-            Critical system management functions
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
-            <Button asChild variant="outline" className="h-20 flex-col gap-2">
-              <a href="/management/students"><Users className="h-6 w-6" />Students</a>
-            </Button>
-            <Button asChild variant="outline" className="h-20 flex-col gap-2">
-              <a href="/management/staff"><Shield className="h-6 w-6" />Staff</a>
-            </Button>
-            <Button asChild variant="outline" className="h-20 flex-col gap-2">
-              <a href="/management/finance"><Activity className="h-6 w-6" />Finance</a>
-            </Button>
-            <Button asChild variant="outline" className="h-20 flex-col gap-2">
-              <a href={`${process.env.NEXT_PUBLIC_API_URL?.replace('/api', '')}/admin/`} target="_blank">
-                <Database className="h-6 w-6" />Django Admin
-              </a>
-            </Button>
-          </div>
-        </CardContent>
-      </Card>
+          ))}
+        </dl>
+      </Panel>
     </div>
   );
 }
